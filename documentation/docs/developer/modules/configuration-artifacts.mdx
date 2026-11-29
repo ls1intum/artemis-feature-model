@@ -38,18 +38,33 @@ artemis:
     enabled: true
   athena:
     enabled: false
-  atlas:
+  hyperion:
     enabled: true
-    chat-model: ${ARTEMIS_ATLAS_CHAT_MODEL}
+    llm-presets:
+      default: hyperion
+  llm:
+    endpoints:
+      hyperion:
+        base-url: ${ARTEMIS_LLM_ENDPOINTS_HYPERION_BASE_URL}
+        api-key: ${ARTEMIS_LLM_ENDPOINTS_HYPERION_API_KEY}
+    presets:
+      hyperion:
+        endpoint: hyperion
+        model: ${ARTEMIS_LLM_PRESETS_HYPERION_MODEL}
+        api: chat-completions
 ```
 
-A `selection` mapping is written for every feature, with the selected or the deselected value, so the overlay states
-each module explicitly. An `environment` mapping is written only when its feature is selected, and always as a
-placeholder. Artemis loads the overlay as additional Spring configuration, and Spring fills the placeholders from the
-environment.
+A `selection` mapping writes its selected value when its feature is selected and its deselected value otherwise. The
+on/off keys have both, so the overlay states each module explicitly; a constant without a deselected value, such as the
+preset name above, only appears for a selected feature. An `environment` mapping is written only when its feature is
+selected, and always as a placeholder. Artemis loads the overlay as additional Spring configuration, and Spring fills
+the placeholders from the environment.
 
-The name of a placeholder comes from the configuration path: `artemis.atlas.chat-model` becomes
-`ARTEMIS_ATLAS_CHAT_MODEL`. The model integrity check rejects two mappings that would produce the same name.
+The `llm` block is the language model of Hyperion: its own endpoint and preset, assigned to the module. Deimos gets
+the same block under its own name. Artemis refuses to start either module without its preset.
+
+The name of a placeholder comes from the configuration path: `artemis.llm.presets.hyperion.model` becomes
+`ARTEMIS_LLM_PRESETS_HYPERION_MODEL`. The model integrity check rejects two mappings that would produce the same name.
 
 ## Environment variables and secrets
 

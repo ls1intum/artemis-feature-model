@@ -8,12 +8,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.yaml.snakeyaml.Yaml;
 
 import de.tum.cit.aet.artemis.featuremodel.catalog.repository.JsonFeatureModelStore;
 import de.tum.cit.aet.artemis.featuremodel.catalog.repository.RuntimeFeatureModelBundleLoader;
@@ -145,6 +147,28 @@ class DeploymentPackageServiceTest {
         assertThat(report.checkedEntryCount()).isGreaterThan(15);
         assertThat(report.catalogVersion()).startsWith("0.1.0+");
         assertThat(report.verifiedAgainstArtemisCommit()).matches("[0-9a-f]{40}");
+    }
+
+    @Test
+    void configuresAnOwnLanguageModelEndpointAndPresetForHyperionAndDeimos() throws IOException {
+        GeneratedArtifactPackage result = service.generate(request(withExtra("hyperion", "deimos"), null));
+
+        Map<String, Object> overlay = new Yaml().load(content(result, "config/application-feature-model.yml"));
+        assertThat(section(overlay, "artemis", "llm", "endpoints")).containsOnlyKeys("hyperion", "deimos");
+        assertThat(section(overlay, "artemis", "llm", "endpoints", "hyperion")).containsEntry("base-url", "${ARTEMIS_LLM_ENDPOINTS_HYPERION_BASE_URL}")
+                .containsEntry("api-key", "${ARTEMIS_LLM_ENDPOINTS_HYPERION_API_KEY}");
+        assertThat(section(overlay, "artemis", "llm", "presets", "deimos")).containsEntry("endpoint", "deimos").containsEntry("api", "chat-completions")
+                .containsEntry("model", "${ARTEMIS_LLM_PRESETS_DEIMOS_MODEL}");
+        assertThat(section(overlay, "artemis", "hyperion", "llm-presets")).containsEntry("default", "hyperion");
+        assertThat(section(overlay, "artemis", "deimos")).containsEntry("llm-preset", "deimos");
+        // Artemis rejects a base URL that is not plain http(s), so the DEMO value must be a URL.
+        assertThat(content(result, "env/.env.demo")).contains("ARTEMIS_LLM_ENDPOINTS_DEIMOS_BASE_URL=https://feature-model-demo.invalid")
+                .contains("ARTEMIS_LLM_ENDPOINTS_DEIMOS_API_KEY=demo-change-me");
+        StaticConfigValidationReport report = objectMapper.readValue(content(result, "metadata/static-config-validation.json"), StaticConfigValidationReport.class);
+        assertThat(report.overallStatus()).isEqualTo("PASS");
+
+        String withoutLanguageModels = content(service.generate(request(MINIMAL_SELECTION, null)), "config/application-feature-model.yml");
+        assertThat(withoutLanguageModels).doesNotContain("llm");
     }
 
     @Test
@@ -348,6 +372,15 @@ class DeploymentPackageServiceTest {
 
     private String content(GeneratedArtifactPackage result, String path) {
         return result.files().stream().filter(file -> file.path().equals(path)).findFirst().orElseThrow().content();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> section(Map<String, Object> yaml, String... path) {
+        Map<String, Object> current = yaml;
+        for (String key : path) {
+            current = (Map<String, Object>) current.get(key);
+        }
+        return current;
     }
 
     private ArtemisRuntimeSourceResolver runtimeSourceResolver(SnapshotProperties properties) {

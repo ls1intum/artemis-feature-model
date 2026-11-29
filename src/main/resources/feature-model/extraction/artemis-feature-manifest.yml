@@ -52,6 +52,23 @@ features:
   - id: hyperion
     group: adaptive-learning-and-ai
     order: 3
+    configuration:
+      # Artemis requires an LLM preset for an enabled Hyperion and ships no default; Hyperion gets its own endpoint and preset.
+      - key: artemis.llm.endpoints.hyperion.base-url
+
+      - key: artemis.llm.endpoints.hyperion.api-key
+        secret: true
+
+      - key: artemis.llm.presets.hyperion.endpoint
+        value: hyperion
+
+      - key: artemis.llm.presets.hyperion.model
+
+      - key: artemis.llm.presets.hyperion.api
+        value: chat-completions
+
+      - key: artemis.hyperion.llm-presets.default
+        value: hyperion
 
   - id: lti
     group: platform-integrations
@@ -77,6 +94,23 @@ features:
 
   - id: deimos
     group: adaptive-learning-and-ai
+    configuration:
+      # Deimos sends student code to its preset, so its own endpoint lets an administrator point it at a self-hosted model.
+      - key: artemis.llm.endpoints.deimos.base-url
+
+      - key: artemis.llm.endpoints.deimos.api-key
+        secret: true
+
+      - key: artemis.llm.presets.deimos.endpoint
+        value: deimos
+
+      - key: artemis.llm.presets.deimos.model
+
+      - key: artemis.llm.presets.deimos.api
+        value: chat-completions
+
+      - key: artemis.deimos.llm-preset
+        value: deimos
 
 technical:
   # Database and CI provider xor groups plus the fixed localvc baseline; maintainer-only, never teacher-facing.
