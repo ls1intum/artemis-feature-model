@@ -39,7 +39,8 @@ class ConfigInjectionScanTest {
         ExtractedConfigInjection properties = injectionOf(scan.facts(), "AlphaConnectorProperties.java");
         assertThat(properties.conditionGuards()).containsExactly("AlphaEnabled");
         assertThat(properties.valueKeys()).isEmpty();
-        assertThat(properties.propertyPrefixes()).containsExactly(new ConfigurationPropertiesPrefix("artemis.alpha.connector", "AlphaConnectorProperties"));
+        assertThat(properties.propertyPrefixes()).containsExactly(
+                new ConfigurationPropertiesPrefix("artemis.alpha.connector", "AlphaConnectorProperties", List.of("artemis.alpha.connector.endpoint")));
 
         ExtractedConfigInjection shared = injectionOf(scan.facts(), "SharedInstanceConfiguration.java");
         assertThat(shared.conditionGuards()).isEmpty();
@@ -78,6 +79,70 @@ class ConfigInjectionScanTest {
             assertThat(injection.valueKeys()).as("every placeholder of one value expression is collected")
                     .containsExactly("artemis.omega.first-url", "artemis.omega.second-url");
         });
+    }
+
+    @Test
+    void recordsTheKeysAConfigurationPropertiesRecordBinds() throws Exception {
+        writeSource("de/tum/cit/aet/artemis/omega/OmegaLlmProperties.java", """
+                package de.tum.cit.aet.artemis.omega;
+
+                import java.time.Duration;
+                import java.util.List;
+                import java.util.Map;
+
+                import org.springframework.boot.context.properties.ConfigurationProperties;
+                import org.springframework.boot.context.properties.bind.Name;
+
+                @ConfigurationProperties(prefix = "artemis.omega.llm", ignoreUnknownFields = false)
+                public record OmegaLlmProperties(Map<String, Endpoint> endpoints, @Name("default") String defaultPreset, List<String> models,
+                        List<Price> prices, Map<String, Object> costs, ExternalSettings external) {
+
+                    public static final String NAME_PATTERN = "[a-z]+";
+
+                    public enum Kind {
+                        OPENAI, FOUNDRY
+                    }
+
+                    public record Endpoint(Kind type, String baseUrl, Duration timeout, int maxRetries, Map<String, String> customHeaders) {
+                    }
+
+                    public record Price(String model, Double input) {
+                    }
+                }
+                """);
+
+        SourceScanResult<List<ExtractedConfigInjection>> scan = new ConfigInjectionScan().scan(new LocalArtemisSourceRepository(temporaryDirectory));
+
+        assertThat(scan.facts()).singleElement().satisfies(injection -> assertThat(injection.propertyPrefixes()).singleElement().satisfies(prefix -> {
+            assertThat(prefix.boundKeys()).as("nested types of the file expand, unresolved types and non-scalar collections are left out").containsExactly(
+                    "artemis.omega.llm.default", "artemis.omega.llm.endpoints.*.base-url", "artemis.omega.llm.endpoints.*.custom-headers.*",
+                    "artemis.omega.llm.endpoints.*.max-retries", "artemis.omega.llm.endpoints.*.timeout", "artemis.omega.llm.endpoints.*.type",
+                    "artemis.omega.llm.models");
+            assertThat(prefix.binds("artemis.omega.llm.endpoints.main.base-url")).isTrue();
+            assertThat(prefix.binds("artemis.omega.llm.endpoints.base-url")).isFalse();
+        }));
+    }
+
+    @Test
+    void resolvesPlaceholdersBuiltFromStringConstantsOfTheSameFile() throws Exception {
+        writeSource("de/tum/cit/aet/artemis/omega/OmegaLlmConfiguration.java", """
+                package de.tum.cit.aet.artemis.omega;
+
+                import org.springframework.beans.factory.annotation.Value;
+
+                public class OmegaLlmConfiguration {
+
+                    public static final String KEY = "artemis.omega.llm-preset";
+
+                    public OmegaLlmConfiguration(@Value("${" + KEY + ":}") String preset, @Value("${" + Constants.OTHER_KEY + "}") String other) {
+                    }
+                }
+                """);
+
+        SourceScanResult<List<ExtractedConfigInjection>> scan = new ConfigInjectionScan().scan(new LocalArtemisSourceRepository(temporaryDirectory));
+
+        assertThat(scan.facts()).singleElement().satisfies(injection -> assertThat(injection.valueKeys())
+                .as("a constant of another file stays unresolved, so its placeholder is skipped").containsExactly("artemis.omega.llm-preset"));
     }
 
     @Test

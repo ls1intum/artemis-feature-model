@@ -281,7 +281,8 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   members through their condition class, technical members through their
   `@Profile` constant), and the required capabilities from the emitted
   deployment inputs. `configuration` entries on either entry kind confirm, add,
-  or reject keys and take precedence over derivation; the outcome is persisted
+  or reject keys and take precedence over derivation, and an entry with a
+  `value` emits that constant instead of a deployment input; the outcome is persisted
   as `model/config-derivation.json`. The retired sections and fields
   (`include`, `exclude`, `provisional`, `renames`, `anchor` and
   `artifactMappings` on entries, `requiresCapabilities`, `providesCapabilities`,
@@ -308,7 +309,11 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   integrated-code-lifecycle/jenkins as maintainer-only xor groups plus the
   mandatory `localvc` baseline, enforced through `alternative` group relations
   and their derived `excludes` constraints) — regenerates the Artemis config-key catalog
-  from the scanned YAML defaults, validates model and bundled workflow through
+  from the scanned YAML defaults and the configuration bindings of the Artemis
+  sources (`@Value` placeholders, including same-file string constants, and the
+  keys `@ConfigurationProperties` types bind, with a map key as a `*` segment),
+  so keys Artemis ships without a default, such as `artemis.llm`, stay
+  provable; validates model and bundled workflow through
   the shared loader/integrity/diagnostics code paths, and independently compares
   the emitted model with the resolved manifest contract, including membership,
   names/descriptions, kind/category/defaults, hierarchy and group semantics,

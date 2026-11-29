@@ -102,14 +102,19 @@ The pipeline finds most configuration keys of a feature on its own. A `configura
 
 ```yaml
 configuration:
-  - key: spring.ai.openai.api-key
+  - key: artemis.llm.endpoints.hyperion.api-key
     secret: true
+
+  - key: artemis.hyperion.llm-presets.default
+    value: hyperion
 ```
 
 An entry adds or confirms a key as a deployment input. `secret: true` marks its value as a secret, which the
-deployment packages only ever write as a `${VARIABLE}` placeholder. `action: exclude` rejects a key that the pipeline
-derived but that does not belong to the feature. Write a comment above the list that says why the pipeline cannot see
-the key.
+deployment packages only ever write as a `${VARIABLE}` placeholder. `value` makes the key a constant instead: the
+overlay writes the value whenever the feature is selected, for example the name of the language model preset that
+Hyperion uses. A constant is plain text, so it never carries `secret`. `action: exclude` rejects a key that the
+pipeline derived but that does not belong to the feature. Write a comment above the list that says why the pipeline
+cannot see the key.
 
 ## Technical features
 

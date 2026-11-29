@@ -39,8 +39,9 @@ import de.tum.cit.aet.artemis.featuremodel.extraction.domain.ResolvedFeatureScop
  * member's guard is not attributable either, so cross-cutting core keys such as the server URL stay out of feature
  * mappings. Candidates classify as deployment inputs or listed tunables through {@link ConfigKeyClassifier}. The
  * emitted order is deterministic: manifest entries in declaration order, then derived non-secret keys sorted, then
- * derived secret keys sorted. The required capabilities of a functional member follow its emitted deployment inputs:
- * {@code <id>-service} when at least one input is not a secret, {@code <id>-secret} when at least one is.
+ * derived secret keys sorted. A manifest entry with a value emits a constant instead of a deployment input. The
+ * required capabilities of a functional member follow its emitted deployment inputs: {@code <id>-service} when at least
+ * one input is not a secret, {@code <id>-secret} when at least one is.
  */
 class ConfigMappingDeriver {
 
@@ -75,8 +76,14 @@ class ConfigMappingDeriver {
     private record DerivedCandidate(String key, boolean deploymentInput, boolean secret, List<EvidenceItem> evidence) {
     }
 
-    /** One key resolved for emission, carrying the report resolution and the mapping secret flag. */
-    private record EmittedKey(ConfigKeyResolution resolution, Boolean mappingSecret) {
+    /**
+     * One key resolved for emission.
+     *
+     * @param resolution report resolution of the key.
+     * @param mappingSecret secret flag of the mapping, or null.
+     * @param constant constant written while the member is selected, or null for a deployment input.
+     */
+    private record EmittedKey(ConfigKeyResolution resolution, Boolean mappingSecret, String constant) {
     }
 
     /**
@@ -236,9 +243,13 @@ class ConfigMappingDeriver {
         boolean anyService = false;
         boolean anySecret = false;
         for (EmittedKey key : emitted.values()) {
+            keys.add(key.resolution());
+            if (key.constant() != null) {
+                mappings.add(new MappingHint(ArtifactMappingTargets.OVERLAY_TARGET, key.resolution().key(), ArtifactMappingSource.SELECTION, key.constant(), null, null));
+                continue;
+            }
             mappings.add(new MappingHint(ArtifactMappingTargets.OVERLAY_TARGET, key.resolution().key(), ArtifactMappingSource.ENVIRONMENT, null, null,
                     key.mappingSecret()));
-            keys.add(key.resolution());
             anyService |= !key.resolution().secret();
             anySecret |= key.resolution().secret();
         }
@@ -255,8 +266,8 @@ class ConfigMappingDeriver {
     }
 
     /**
-     * Applies one manifest configuration entry. Include entries confirm or add the key at their declaration position;
-     * exclude entries reject the key.
+     * Applies one manifest configuration entry. Include entries confirm or add the key at their declaration position,
+     * as a constant when they carry a value; exclude entries reject the key.
      *
      * @param member resolved member semantics.
      * @param entry manifest configuration entry.
@@ -278,12 +289,19 @@ class ConfigMappingDeriver {
                     entryLabel + " rejects the key; no mapping is emitted" + (candidate == null ? ", and derivation did not produce it" : "") + "."));
             return;
         }
+        List<EvidenceItem> evidence = candidate == null ? List.of() : candidate.evidence();
+        if (entry.value() != null) {
+            emitted.putIfAbsent(entry.key(), new EmittedKey(new ConfigKeyResolution(entry.key(), ConfigDerivationReport.ORIGIN_MANIFEST,
+                    ConfigDerivationReport.DECISION_CONFIRMED, false, evidence, "writes the constant '" + entry.value() + "' while the member is selected"), null,
+                    entry.value()));
+            return;
+        }
         boolean secret = entry.secret() != null ? entry.secret() : candidate != null && candidate.deploymentInput() && candidate.secret();
         Boolean mappingSecret = entry.secret() != null ? entry.secret() : secret ? Boolean.TRUE : null;
         String detail = candidate == null ? null : candidate.deploymentInput() ? "confirms the derived deployment input"
                 : "overrides the tunable classification of the derived candidate";
         emitted.putIfAbsent(entry.key(), new EmittedKey(new ConfigKeyResolution(entry.key(), ConfigDerivationReport.ORIGIN_MANIFEST,
-                ConfigDerivationReport.DECISION_CONFIRMED, secret, candidate == null ? List.of() : candidate.evidence(), detail), mappingSecret));
+                ConfigDerivationReport.DECISION_CONFIRMED, secret, evidence, detail), mappingSecret, null));
     }
 
     /**
@@ -306,7 +324,7 @@ class ConfigMappingDeriver {
                 .toList();
         for (DerivedCandidate input : inputs) {
             emitted.put(input.key(), new EmittedKey(new ConfigKeyResolution(input.key(), ConfigDerivationReport.ORIGIN_DERIVED,
-                    ConfigDerivationReport.DECISION_DERIVED, input.secret(), input.evidence(), null), input.secret() ? Boolean.TRUE : null));
+                    ConfigDerivationReport.DECISION_DERIVED, input.secret(), input.evidence(), null), input.secret() ? Boolean.TRUE : null, null));
             items.add(ReportItem.info(ReportItem.CODE_CONFIG_MAPPING_DERIVED, member.id(), "Derived " + (input.secret() ? "secret " : "")
                     + "deployment input '" + input.key() + "' from guarded Artemis structure."));
         }

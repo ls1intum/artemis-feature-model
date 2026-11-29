@@ -46,7 +46,7 @@ public class FeatureManifestLoader {
 
     private static final Set<String> IGNORED_RELATION_FIELDS = Set.of("id", "rationale");
 
-    private static final Set<String> CONFIGURATION_FIELDS = Set.of("key", "secret", "action");
+    private static final Set<String> CONFIGURATION_FIELDS = Set.of("key", "secret", "action", "value");
 
     private static final Set<String> CONFIGURATION_ACTION_VALUES = Set.of(FeatureScopeManifest.CONFIGURATION_ACTION_INCLUDE,
             FeatureScopeManifest.CONFIGURATION_ACTION_EXCLUDE);
@@ -240,8 +240,8 @@ public class FeatureManifestLoader {
 
     /**
      * Parses the configuration-key confirmations and exceptions of a features or technical entry. Keys must be unique within the
-     * entry, the action must be a known one, and an exclude entry may not carry a secret flag, because a rejected key
-     * is never emitted.
+     * entry, the action must be a known one, and an exclude entry may carry neither a secret flag nor a value, because a
+     * rejected key is never emitted. A value is a constant written as plain text, so it excludes a secret flag.
      *
      * @param value raw YAML value of the configuration field, or null when absent.
      * @param entryLocation location label of the owning entry.
@@ -260,10 +260,14 @@ public class FeatureManifestLoader {
             requireUnique(keys, key, location + " repeats key '" + key + "'.");
             String action = enumeratedString(entry, "action", CONFIGURATION_ACTION_VALUES, location);
             Boolean secret = optionalBoolean(entry, "secret", location);
-            if (FeatureScopeManifest.CONFIGURATION_ACTION_EXCLUDE.equals(action) && secret != null) {
-                throw new FeatureManifestException(location + " declares action 'exclude' and a secret flag; a rejected key is never emitted.");
+            String constant = optionalString(entry, "value", location);
+            if (FeatureScopeManifest.CONFIGURATION_ACTION_EXCLUDE.equals(action) && (secret != null || constant != null)) {
+                throw new FeatureManifestException(location + " declares action 'exclude' and a secret flag or value; a rejected key is never emitted.");
             }
-            entries.add(new FeatureScopeManifest.ConfigurationEntry(key, secret, action));
+            if (constant != null && secret != null) {
+                throw new FeatureManifestException(location + " declares a value and a secret flag; a value is written as plain text, so it is never a secret.");
+            }
+            entries.add(new FeatureScopeManifest.ConfigurationEntry(key, secret, action, constant));
             index++;
         }
         return List.copyOf(entries);

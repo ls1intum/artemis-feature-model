@@ -82,9 +82,11 @@ The model stage then validates the generated model with the same integrity rules
 startup (`GENERATED_MODEL_INVALID`). It adds one delivery rule: `TECHNICAL_FEATURE_ROLE_LEAK`, a technical feature
 that would be visible or configurable for teachers.
 
-The stage also builds the config-key catalog from the configuration mappings of the model. When a mapped key has no
-default in the Artemis `application*.yml` files, the run fails with `CONFIG_KEY_CATALOG_DRIFT`: the pipeline cannot
-prove that Artemis knows the key.
+The stage also builds the config-key catalog from the configuration mappings of the model. Artemis knows a key when
+its `application*.yml` files give it a default or its sources bind it, through an `@Value` placeholder or a
+`@ConfigurationProperties` type. The second case covers keys that Artemis ships without a default, such as the
+language model endpoints under `artemis.llm`. When neither holds for a mapped key, the run fails with
+`CONFIG_KEY_CATALOG_DRIFT`: the pipeline cannot prove that Artemis knows the key.
 
 All of these findings block the run.
 

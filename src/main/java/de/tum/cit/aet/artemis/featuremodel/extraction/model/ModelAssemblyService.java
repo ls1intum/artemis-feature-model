@@ -61,7 +61,8 @@ class ModelAssemblyService {
                 scan.evidence(), artemisCommit);
         items.addAll(generated.items());
 
-        GeneratedCatalogAssembler.Result generatedCatalog = new GeneratedCatalogAssembler().assemble(generated.model(), scan.configDefaults(), artemisCommit);
+        GeneratedCatalogAssembler.Result generatedCatalog = new GeneratedCatalogAssembler().assemble(generated.model(), scan.configDefaults(), scan.configInjections(),
+                artemisCommit);
         items.addAll(generatedCatalog.items());
 
         List<ReportItem> generatedOutputFindings = new GeneratedModelConformanceService(objectMapper).validate(manifest, resolvedFeatures,

@@ -23,7 +23,7 @@ explains the checks behind the codes.
 | `GENERATED_MODEL_INVALID` | error | The generated model breaks an integrity rule of the application | Fix the manifest entry the message names |
 | `TECHNICAL_FEATURE_ROLE_LEAK` | error | A technical feature would be visible to teachers | Check the `category` of the feature |
 | `TECHNICAL_MAPPING_UNDERIVABLE` | error | The Compose file or the Spring profiles of a technical feature cannot be derived from its anchor | [Follow Artemis Changes](/maintainer/tasks/follow-artemis-changes) |
-| `CONFIG_KEY_CATALOG_DRIFT` | error | A mapped configuration key has no default in Artemis | [Curate a Feature](/maintainer/tasks/curate-a-feature#run-the-pipeline) |
+| `CONFIG_KEY_CATALOG_DRIFT` | error | Artemis neither gives a mapped configuration key a default nor binds it in its sources | [Curate a Feature](/maintainer/tasks/curate-a-feature#run-the-pipeline) |
 | `GENERATED_WORKFLOW_INVALID` | error | The guided workflow refers to something the model does not have | [Update the Guided Workflow](/maintainer/tasks/update-guided-workflow) |
 | `GUIDED_WORKFLOW_FINDINGS` | error or warning | The guided workflow validation has findings; the severity is the highest among them | See the next table |
 | `PIPELINE_ARTIFACT_INVALID` | error | A stage could not read or verify the output of an earlier stage | Run the earlier stage again |

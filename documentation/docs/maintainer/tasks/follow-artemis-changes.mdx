@@ -54,7 +54,7 @@ rename the features entry, and then every reference to the old id: the options a
 
 A key that the pipeline derives follows on its own, because the pipeline reads the new name from the source. A key that
 a configuration entry of the manifest declares needs an update of its `key`. The pipeline rebuilds the config-key
-catalog from the mappings and the Artemis defaults, so the catalog follows on its own. The application's copy of the
+catalog from the mappings and what Artemis declares, so the catalog follows on its own. The application's copy of the
 catalog changes with the next fixture refresh; a test fails as long as a mapping in the classpath model is missing from
 that copy.
 
