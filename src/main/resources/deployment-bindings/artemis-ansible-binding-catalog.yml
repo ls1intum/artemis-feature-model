@@ -5,7 +5,7 @@
 # environment: describes every referenced variable for administrators; the loader requires an exact match both ways.
 catalogVersion: 6
 collectionPin: "65509d267ff719494d4760001a891298924bddc1"
-curationSource: "Curated against the pinned collection commit (upstream changes taken over: MySQL removal #245, valkey rename #246, rate-limit fixes #249, per-job build-agent auth #242, AtlasML removal #282, explicit artemis.llm configuration #287). Value shapes follow the inventory samples of ls1intum/artemis-ansible and were verified by deploying generated packages to a single-node test server; the artemis_modules off-switches come from the JTNing/artemis-ansible-collection branch feature-model/module-toggles; environment-variable names follow the set that operators provide for the package."
+curationSource: "Curated against the pinned collection commit (upstream changes taken over: MySQL removal #245, valkey rename #246, rate-limit fixes #249, per-job build-agent auth #242, AtlasML removal #282, agent access #285, explicit artemis.llm configuration #287). Value shapes follow the inventory samples of ls1intum/artemis-ansible and were verified by deploying generated packages to a single-node test server; the artemis_modules off-switches come from the JTNing/artemis-ansible-collection branch feature-model/module-toggles; environment-variable names follow the set that operators provide for the package."
 files:
   targetMain:
     content: |-
@@ -344,6 +344,9 @@ features:
         apikey: "{{ lookup('ansible.builtin.env', 'SHARING_APIKEY') }}"
         actionname: "Export to Artemis@{{ var_server_hostname }}"
   agent-access:
-    binding: "unsupported"
-    unsupportedWhen: "selected"
-    reason: "The pinned Ansible collection has no binding for artemis.agent-access.enabled. Choose Docker runtime or IntelliJ IDE development setup to enable Agent Access."
+    binding: "bound"
+    membership: "artemistests_agent_access"
+    evidence: "artemis.env.j2 renders ARTEMIS_AGENTACCESS_ENABLED and the token lifetime from artemis_agent_access_max_lifetime_in_days (collection default 90) when artemis_agent_access_enabled is true; the collection default is false, like the Artemis default."
+    content: |-
+      ---
+      artemis_agent_access_enabled: true

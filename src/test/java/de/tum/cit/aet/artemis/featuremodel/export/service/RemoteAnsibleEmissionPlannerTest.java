@@ -306,6 +306,18 @@ class RemoteAnsibleEmissionPlannerTest {
     }
 
     @Test
+    void selectedAgentAccessSwitchesTheCollectionFlagOn() {
+        Set<String> selection = fullSelection();
+        selection.add("agent-access");
+
+        RemoteAnsibleEmissionPlan plan = planner.plan(model, selection, labEnvironment());
+
+        assertThat(fileContent(plan, RemoteAnsibleEmissionPlanner.HOSTS_FILE)).contains("[artemistests_agent_access:children]\nartemislocal");
+        assertThat(fileContent(plan, "inventory/group_vars/artemistests_agent_access.yml")).isEqualTo("---\nartemis_agent_access_enabled: true");
+        assertThat(filePaths(planner.plan(model, fullSelection(), labEnvironment()))).doesNotContain("inventory/group_vars/artemistests_agent_access.yml");
+    }
+
+    @Test
     void selectedLanguageModelFeaturesConfigureTheirOwnEndpointAndPreset() {
         Set<String> selection = fullSelection();
         selection.addAll(List.of("hyperion", "deimos"));
