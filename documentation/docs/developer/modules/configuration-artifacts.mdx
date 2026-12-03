@@ -89,8 +89,9 @@ values on top, so that a local test starts without any setup.
 A typo in a configuration key would make Artemis ignore the setting silently. `StaticConfigValidationService`
 therefore checks the generated overlay against the Artemis config-key catalog,
 `src/main/resources/feature-model/artemis-config-key-catalog.json`. Every key must exist in the catalog, and every
-value must have the catalog type: `boolean`, `string`, or `url`. A placeholder passes every type check, because its
-value is only known at deployment time.
+value must have the catalog type: `boolean`, `string`, or `url`. A key that Artemis binds to an enum accepts only the
+values the catalog lists for it, ignoring case and separators as Spring Boot does. A placeholder passes every check,
+because its value is only known at deployment time.
 
 The check needs no running Artemis, so it runs in several places with the same rules:
 

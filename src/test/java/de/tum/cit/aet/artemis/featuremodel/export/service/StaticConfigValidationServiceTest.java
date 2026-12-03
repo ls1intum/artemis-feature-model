@@ -205,6 +205,30 @@ class StaticConfigValidationServiceTest {
                 .singleElement().satisfies(finding -> assertThat(finding.issue()).isEqualTo(StaticConfigFinding.ISSUE_UNKNOWN_KEY));
     }
 
+    @Test
+    void reportsAValueAnEnumKeyDoesNotAccept(@TempDir Path tempDir) throws IOException {
+        Path enumCatalog = tempDir.resolve("generated-config-key-catalog.json");
+        Files.writeString(enumCatalog, """
+                {
+                  "catalogVersion": "0.1.0+testcommit",
+                  "verifiedAgainstArtemisCommit": "testcommit",
+                  "source": "generated",
+                  "keys": [ { "key": "artemis.llm.presets.alpha.api", "type": "string", "values": [ "responses", "embeddings" ] } ]
+                }
+                """);
+        StaticConfigValidationService enumService = new StaticConfigValidationService(resourceLoader, objectMapper, enumCatalog.toUri().toString());
+        String overlay = "artemis:\n  llm:\n    presets:\n      alpha:\n        api: %s\n";
+
+        assertThat(enumService.validate(overlay.formatted("RESPONSES")).overallStatus()).as("Spring binds an enum ignoring case")
+                .isEqualTo(StaticConfigValidationReport.STATUS_PASS);
+        assertThat(enumService.validate(overlay.formatted("${ARTEMIS_LLM_PRESETS_ALPHA_API}")).overallStatus())
+                .isEqualTo(StaticConfigValidationReport.STATUS_PASS);
+        assertThat(enumService.validate(overlay.formatted("chat-completions")).findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.issue()).isEqualTo(StaticConfigFinding.ISSUE_VALUE_NOT_ALLOWED);
+            assertThat(finding.detail()).contains("responses, embeddings");
+        });
+    }
+
     private ArtemisConfigKeyCatalog loadCatalog() throws IOException {
         try (InputStream inputStream = resourceLoader.getResource(StaticConfigValidationService.CATALOG_RESOURCE).getInputStream()) {
             return objectMapper.readValue(inputStream, ArtemisConfigKeyCatalog.class);

@@ -57,7 +57,7 @@ class ConfigMappingDeriverTest {
     @Test
     void collectsKeysUnderPrefixesOfGuardedFilesAndUnderTheEnabledKeyNamespace() {
         ExtractedConfigInjection properties = injection("src/main/java/alpha/AlphaProperties.java", List.of("AlphaEnabled"), List.of(),
-                List.of(new ConfigurationPropertiesPrefix("artemis.alpha.connector", "AlphaProperties", List.of())));
+                List.of(new ConfigurationPropertiesPrefix("artemis.alpha.connector", "AlphaProperties", List.of(), Map.of())));
         ExtractedConfigurationDefaults defaults = defaults(Map.of(
                 "artemis.alpha.enabled", Boolean.TRUE,
                 "artemis.alpha.url", "http://localhost:8000",

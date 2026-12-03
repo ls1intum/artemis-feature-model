@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,7 +41,7 @@ class ConfigInjectionScanTest {
         assertThat(properties.conditionGuards()).containsExactly("AlphaEnabled");
         assertThat(properties.valueKeys()).isEmpty();
         assertThat(properties.propertyPrefixes()).containsExactly(
-                new ConfigurationPropertiesPrefix("artemis.alpha.connector", "AlphaConnectorProperties", List.of("artemis.alpha.connector.endpoint")));
+                new ConfigurationPropertiesPrefix("artemis.alpha.connector", "AlphaConnectorProperties", List.of("artemis.alpha.connector.endpoint"), Map.of()));
 
         ExtractedConfigInjection shared = injectionOf(scan.facts(), "SharedInstanceConfiguration.java");
         assertThat(shared.conditionGuards()).isEmpty();
@@ -100,7 +101,7 @@ class ConfigInjectionScanTest {
                     public static final String NAME_PATTERN = "[a-z]+";
 
                     public enum Kind {
-                        OPENAI, FOUNDRY
+                        OPENAI, MICROSOFT_FOUNDRY
                     }
 
                     public record Endpoint(Kind type, String baseUrl, Duration timeout, int maxRetries, Map<String, String> customHeaders) {
@@ -120,6 +121,10 @@ class ConfigInjectionScanTest {
                     "artemis.omega.llm.models");
             assertThat(prefix.binds("artemis.omega.llm.endpoints.main.base-url")).isTrue();
             assertThat(prefix.binds("artemis.omega.llm.endpoints.base-url")).isFalse();
+            assertThat(prefix.enumValues()).as("an enum of the file records its constants in configuration form")
+                    .containsExactly(Map.entry("artemis.omega.llm.endpoints.*.type", List.of("openai", "microsoft-foundry")));
+            assertThat(prefix.enumValuesOf("artemis.omega.llm.endpoints.main.type")).containsExactly("openai", "microsoft-foundry");
+            assertThat(prefix.enumValuesOf("artemis.omega.llm.endpoints.main.base-url")).isEmpty();
         }));
     }
 

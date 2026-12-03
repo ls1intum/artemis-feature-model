@@ -15,7 +15,7 @@ The server works with three files that must fit together:
 |---|---|
 | Feature model | Features, relations, constraints, and artifact mappings |
 | Guided workflow | Templates, steps, decisions, and the text of the Configurator |
-| Artemis config-key catalog | Every Artemis configuration key the overlay may use, with its value type |
+| Artemis config-key catalog | Every Artemis configuration key the overlay may use, with its value type and, for an enum, its accepted values |
 
 The guided workflow refers to features of the model, and the model's artifact mappings refer to keys of the catalog.
 If one file changes without the others, these references break. The server therefore loads the three files as one

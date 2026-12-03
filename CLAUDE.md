@@ -237,7 +237,8 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   version and the template's `packageContract`.
 - The generated overlay is statically validated against a curated Artemis config
   key catalog (`src/main/resources/feature-model/artemis-config-key-catalog.json`):
-  unknown keys and value-type mismatches are reported without booting Artemis.
+  unknown keys, value-type mismatches, and values outside an enum key's
+  accepted values are reported without booting Artemis.
   The verdict ships as `metadata/static-config-validation.json`, a
   `static-config-keys` runtime check, and a `validate-package.sh` gate, and runs
   as a branch-scoped CI workflow. A drift-guard test fails when a model mapping
@@ -320,7 +321,9 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   and their derived `excludes` constraints) — regenerates the Artemis config-key catalog
   from the scanned YAML defaults and the configuration bindings of the Artemis
   sources (`@Value` placeholders, including same-file string constants, and the
-  keys `@ConfigurationProperties` types bind, with a map key as a `*` segment),
+  keys `@ConfigurationProperties` types bind, with a map key as a `*` segment,
+  and the constants of a same-file enum as a key's accepted values, which a
+  manifest constant must name),
   so keys Artemis ships without a default, such as `artemis.llm`, stay
   provable; validates model and bundled workflow through
   the shared loader/integrity/diagnostics code paths, and independently compares

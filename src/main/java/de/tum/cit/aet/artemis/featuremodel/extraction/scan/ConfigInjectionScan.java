@@ -194,10 +194,10 @@ class ConfigInjectionScan {
             default -> null;
         };
         if (value instanceof StringLiteralExpr literal && !literal.getValue().isBlank()) {
-            List<String> boundKeys = annotation.getParentNode().orElse(null) instanceof TypeDeclaration<?> annotatedType
+            BoundKeyCollector.BoundKeys boundKeys = annotation.getParentNode().orElse(null) instanceof TypeDeclaration<?> annotatedType
                     ? BoundKeyCollector.boundKeys(annotatedType, literal.getValue(), unit)
-                    : List.of();
-            prefixes.add(new ConfigurationPropertiesPrefix(literal.getValue(), declaringTypeOf(annotation), boundKeys));
+                    : new BoundKeyCollector.BoundKeys(List.of(), Map.of());
+            prefixes.add(new ConfigurationPropertiesPrefix(literal.getValue(), declaringTypeOf(annotation), boundKeys.keys(), boundKeys.enumValues()));
         }
     }
 

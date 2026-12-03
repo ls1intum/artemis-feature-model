@@ -16,7 +16,7 @@ recognize such a change and where to adapt this repository.
 | `EXTRACTOR_ERROR` | A scanned file changed its structure, and the scanner cannot read it |
 | `MANIFEST_ORPHAN_ANCHOR` together with `UNDECLARED_CANDIDATE` | A module was renamed |
 | `MANIFEST_ORPHAN_ANCHOR` for a technical feature | A Spring profile or a Compose file of a technical feature was renamed |
-| `CONFIG_KEY_CATALOG_DRIFT` | A configuration key that the model maps was renamed or removed |
+| `CONFIG_KEY_CATALOG_DRIFT` | A configuration key that the model maps was renamed or removed, or an enum value that the manifest writes |
 
 An example: when Artemis moved its Docker Compose files from `docker/` to `deployment/docker/`, the scan stopped
 finding the database stacks. The run failed with `MANIFEST_ORPHAN_ANCHOR` for `infra:mysql` and `infra:postgres`,

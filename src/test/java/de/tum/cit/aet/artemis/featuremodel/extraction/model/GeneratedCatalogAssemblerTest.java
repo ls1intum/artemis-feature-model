@@ -52,7 +52,7 @@ class GeneratedCatalogAssemblerTest {
         FeatureModel model = new FeatureModel(new ModelMetadata("generated", "Generated", "0.0.1"), List.of(alpha), List.of(), List.of());
         List<ExtractedConfigInjection> injections = List.of(
                 new ExtractedConfigInjection("LlmProperties.java", "core", List.of(), List.of(), List.of(),
-                        List.of(new ConfigurationPropertiesPrefix("artemis.llm", "LlmProperties", List.of("artemis.llm.endpoints.*.base-url")))),
+                        List.of(new ConfigurationPropertiesPrefix("artemis.llm", "LlmProperties", List.of("artemis.llm.endpoints.*.base-url"), Map.of()))),
                 new ExtractedConfigInjection("AlphaLlmConfiguration.java", "alpha", List.of("AlphaEnabled"), List.of(), List.of("artemis.alpha.llm-preset"), List.of()));
 
         GeneratedCatalogAssembler.Result result = assembler.assemble(model, new ExtractedConfigurationDefaults(Map.of(), List.of()), injections, "0123456789abcdef");
@@ -65,6 +65,30 @@ class GeneratedCatalogAssemblerTest {
                     assertThat(item.code()).isEqualTo(ReportItem.CODE_CONFIG_KEY_CATALOG_DRIFT);
                     assertThat(item.subject()).isEqualTo("artemis.llm.endpoints.alpha.unknown");
                 });
+    }
+
+    @Test
+    void carriesEnumValuesAndRejectsAConstantNoneOfThemNames() {
+        List<ArtifactMapping> mappings = List.of(
+                new ArtifactMapping("application-feature-model.yml", "artemis.llm.presets.alpha.api", "selection", objectMapper.valueToTree("RESPONSES"), null,
+                        null),
+                new ArtifactMapping("application-feature-model.yml", "artemis.llm.presets.beta.api", "selection", objectMapper.valueToTree("chat-completions"),
+                        null, null));
+        FeatureNode alpha = new FeatureNode("alpha", "Alpha", "module", true, null, "enabled", null, null, null, null, null, mappings, null);
+        FeatureModel model = new FeatureModel(new ModelMetadata("generated", "Generated", "0.0.1"), List.of(alpha), List.of(), List.of());
+        List<ExtractedConfigInjection> injections = List.of(new ExtractedConfigInjection("LlmProperties.java", "core", List.of(), List.of(), List.of(),
+                List.of(new ConfigurationPropertiesPrefix("artemis.llm", "LlmProperties", List.of("artemis.llm.presets.*.api"),
+                        Map.of("artemis.llm.presets.*.api", List.of("responses", "embeddings"))))));
+
+        GeneratedCatalogAssembler.Result result = assembler.assemble(model, new ExtractedConfigurationDefaults(Map.of(), List.of()), injections, "0123456789abcdef");
+
+        assertThat(result.catalog().keys()).extracting(ArtemisConfigKeyCatalog.CatalogKey::values).containsOnly(List.of("responses", "embeddings"));
+        assertThat(result.items()).as("Spring binds an enum ignoring case and separators; a removed constant is drift").singleElement().satisfies(item -> {
+            assertThat(item.code()).isEqualTo(ReportItem.CODE_CONFIG_KEY_CATALOG_DRIFT);
+            assertThat(item.severity()).isEqualTo(ReportItem.SEVERITY_ERROR);
+            assertThat(item.subject()).isEqualTo("artemis.llm.presets.beta.api");
+            assertThat(item.message()).contains("'chat-completions'", "responses, embeddings");
+        });
     }
 
     private FeatureModel generatedModel() {

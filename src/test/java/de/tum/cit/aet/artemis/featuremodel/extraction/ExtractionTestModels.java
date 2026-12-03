@@ -39,10 +39,10 @@ final class ExtractionTestModels {
      */
     static ArtemisConfigKeyCatalog fixtureCatalog() {
         return new ArtemisConfigKeyCatalog("0.0.1-test", "fixturepin", "synthetic", List.of(
-                new ArtemisConfigKeyCatalog.CatalogKey("artemis.alpha.enabled", ArtemisConfigKeyCatalog.TYPE_BOOLEAN),
-                new ArtemisConfigKeyCatalog.CatalogKey("artemis.ghost.enabled", ArtemisConfigKeyCatalog.TYPE_BOOLEAN),
-                new ArtemisConfigKeyCatalog.CatalogKey("artemis.alpha.url", ArtemisConfigKeyCatalog.TYPE_URL),
-                new ArtemisConfigKeyCatalog.CatalogKey("artemis.absent.url", ArtemisConfigKeyCatalog.TYPE_URL)));
+                new ArtemisConfigKeyCatalog.CatalogKey("artemis.alpha.enabled", ArtemisConfigKeyCatalog.TYPE_BOOLEAN, List.of()),
+                new ArtemisConfigKeyCatalog.CatalogKey("artemis.ghost.enabled", ArtemisConfigKeyCatalog.TYPE_BOOLEAN, List.of()),
+                new ArtemisConfigKeyCatalog.CatalogKey("artemis.alpha.url", ArtemisConfigKeyCatalog.TYPE_URL, List.of()),
+                new ArtemisConfigKeyCatalog.CatalogKey("artemis.absent.url", ArtemisConfigKeyCatalog.TYPE_URL, List.of())));
     }
 
     /**

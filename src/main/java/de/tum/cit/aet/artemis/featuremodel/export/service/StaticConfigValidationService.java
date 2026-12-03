@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -32,7 +33,8 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>
  * The overlay YAML is parsed back into flat dotted keys with typed scalar values. Every entry must use a key from the
- * catalog, and its value must have the type the catalog declares for that key. Environment placeholders such as
+ * catalog, its value must have the type the catalog declares for that key, and a key Artemis binds to an enum only
+ * accepts the values the catalog lists for it. Environment placeholders such as
  * {@code ${ARTEMIS_IRIS_SECRET_TOKEN}} pass every type check because their value is only known at deployment time. The
  * result is deterministic and cheap, so it can run at generation time, inside the shipped package, and as a CI gate,
  * all sharing this one rule set.
@@ -49,7 +51,7 @@ public class StaticConfigValidationService {
 
     private final ArtemisConfigKeyCatalog catalog;
 
-    private final Map<String, String> typesByKey;
+    private final Map<String, ArtemisConfigKeyCatalog.CatalogKey> keysByName;
 
     /**
      * Creates the service against the curated classpath catalog, the default catalog source.
@@ -75,8 +77,7 @@ public class StaticConfigValidationService {
      */
     public StaticConfigValidationService(ResourceLoader resourceLoader, ObjectMapper objectMapper, String catalogLocation) {
         this.catalog = loadCatalog(resourceLoader, objectMapper, catalogLocation);
-        this.typesByKey = catalog.keys().stream().collect(Collectors.toMap(ArtemisConfigKeyCatalog.CatalogKey::key, ArtemisConfigKeyCatalog.CatalogKey::type,
-                (first, second) -> first, LinkedHashMap::new));
+        this.keysByName = keysByName(catalog);
     }
 
     /**
@@ -87,15 +88,19 @@ public class StaticConfigValidationService {
     @Autowired
     public StaticConfigValidationService(RuntimeFeatureModelBundle runtimeBundle) {
         this.catalog = runtimeBundle.catalog();
-        this.typesByKey = catalog.keys().stream().collect(Collectors.toMap(ArtemisConfigKeyCatalog.CatalogKey::key, ArtemisConfigKeyCatalog.CatalogKey::type,
-                (first, second) -> first, LinkedHashMap::new));
+        this.keysByName = keysByName(catalog);
+    }
+
+    private static Map<String, ArtemisConfigKeyCatalog.CatalogKey> keysByName(ArtemisConfigKeyCatalog catalog) {
+        return catalog.keys().stream()
+                .collect(Collectors.toMap(ArtemisConfigKeyCatalog.CatalogKey::key, Function.identity(), (first, second) -> first, LinkedHashMap::new));
     }
 
     /**
      * Validates a generated overlay YAML document against the catalog.
      *
      * @param overlayYaml overlay YAML text; blank or empty documents validate as PASS with zero entries.
-     * @return validation report with one finding per unknown key or type mismatch.
+     * @return validation report with one finding per unknown key, type mismatch, or value outside an enum.
      * @throws IllegalArgumentException if the document is not a YAML mapping.
      */
     public StaticConfigValidationReport validate(String overlayYaml) {
@@ -152,25 +157,33 @@ public class StaticConfigValidationService {
     }
 
     /**
-     * Validates one flat overlay entry against the catalog and records a finding when it is unknown or mistyped.
+     * Validates one flat overlay entry against the catalog and records a finding when it is unknown, mistyped, or not
+     * one of the values an enum-typed key accepts.
      *
      * @param path dotted configuration key.
      * @param value parsed scalar value.
      * @param findings accumulating findings.
      */
     private void validateEntry(String path, Object value, List<StaticConfigFinding> findings) {
-        String expectedType = typesByKey.get(path);
-        if (expectedType == null) {
+        ArtemisConfigKeyCatalog.CatalogKey catalogKey = keysByName.get(path);
+        if (catalogKey == null) {
             findings.add(new StaticConfigFinding(path, String.valueOf(value), StaticConfigFinding.ISSUE_UNKNOWN_KEY,
                     "Key is not in the verified Artemis configuration key catalog (catalog " + catalog.catalogVersion() + ", Artemis commit "
                             + catalog.verifiedAgainstArtemisCommit() + ")."));
             return;
         }
-        if (isDeploymentTimePlaceholder(value) || hasAcceptableType(expectedType, value)) {
+        if (isDeploymentTimePlaceholder(value)) {
             return;
         }
-        findings.add(new StaticConfigFinding(path, String.valueOf(value), StaticConfigFinding.ISSUE_TYPE_MISMATCH,
-                "Expected type '" + expectedType + "' but found value '" + value + "' of type " + describeActualType(value) + "."));
+        String expectedType = catalogKey.type();
+        if (!hasAcceptableType(expectedType, value)) {
+            findings.add(new StaticConfigFinding(path, String.valueOf(value), StaticConfigFinding.ISSUE_TYPE_MISMATCH,
+                    "Expected type '" + expectedType + "' but found value '" + value + "' of type " + describeActualType(value) + "."));
+        }
+        else if (value instanceof String text && !catalogKey.accepts(text)) {
+            findings.add(new StaticConfigFinding(path, text, StaticConfigFinding.ISSUE_VALUE_NOT_ALLOWED,
+                    "Artemis binds the key to an enum that accepts only " + String.join(", ", catalogKey.values()) + "."));
+        }
     }
 
     /**

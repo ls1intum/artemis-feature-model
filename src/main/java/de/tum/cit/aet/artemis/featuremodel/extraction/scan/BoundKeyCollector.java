@@ -3,9 +3,11 @@ package de.tum.cit.aet.artemis.featuremodel.extraction.scan;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
+import java.util.TreeMap;
 
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.NodeList;
@@ -31,7 +33,8 @@ import de.tum.cit.aet.artemis.featuremodel.extraction.domain.ExtractedConfigInje
  * as far as one source file shows them: every record component or instance field is a property named in dashed form
  * or by its {@code @Name} annotation, a map adds a {@code *} segment for its key, and a nested record or class
  * declared in the same file is expanded. A property whose type the file does not resolve is left out, so the list
- * only ever names keys the source proves.
+ * only ever names keys the source proves. A property typed by an enum declared in the same file also records the
+ * enum constants as the values Artemis accepts for the key.
  */
 final class BoundKeyCollector {
 
@@ -56,12 +59,18 @@ final class BoundKeyCollector {
      * @param type type declaration carrying {@code @ConfigurationProperties}.
      * @param prefix declared prefix.
      * @param unit compilation unit declaring the type, used to resolve nested types.
-     * @return bound keys, sorted.
+     * @return bound keys, sorted, with the accepted values of the enum-typed ones.
      */
-    static List<String> boundKeys(TypeDeclaration<?> type, String prefix, CompilationUnit unit) {
-        TreeSet<String> keys = new TreeSet<>();
+    static BoundKeys boundKeys(TypeDeclaration<?> type, String prefix, CompilationUnit unit) {
+        TreeMap<String, List<String>> keys = new TreeMap<>();
         collectTypeKeys(type, prefix, unit, keys, new HashSet<>());
-        return List.copyOf(keys);
+        TreeMap<String, List<String>> enumValues = new TreeMap<>();
+        keys.forEach((key, values) -> {
+            if (!values.isEmpty()) {
+                enumValues.put(key, values);
+            }
+        });
+        return new BoundKeys(List.copyOf(keys.keySet()), enumValues);
     }
 
     /**
@@ -70,10 +79,10 @@ final class BoundKeyCollector {
      * @param type record or class declaration.
      * @param path key path of the type.
      * @param unit declaring compilation unit.
-     * @param keys key sink.
+     * @param keys key sink, mapping each key to its accepted enum values or an empty list.
      * @param expanding names of the types currently being expanded.
      */
-    private static void collectTypeKeys(TypeDeclaration<?> type, String path, CompilationUnit unit, Set<String> keys, Set<String> expanding) {
+    private static void collectTypeKeys(TypeDeclaration<?> type, String path, CompilationUnit unit, Map<String, List<String>> keys, Set<String> expanding) {
         if (!expanding.add(type.getNameAsString())) {
             return;
         }
@@ -90,17 +99,17 @@ final class BoundKeyCollector {
      * @param type declared property type.
      * @param path key path of the property.
      * @param unit declaring compilation unit.
-     * @param keys key sink.
+     * @param keys key sink, mapping each key to its accepted enum values or an empty list.
      * @param expanding names of the types currently being expanded.
      */
-    private static void collectPropertyKeys(Type type, String path, CompilationUnit unit, Set<String> keys, Set<String> expanding) {
+    private static void collectPropertyKeys(Type type, String path, CompilationUnit unit, Map<String, List<String>> keys, Set<String> expanding) {
         if (isScalar(type, unit)) {
-            keys.add(path);
+            keys.put(path, enumValues(type, unit));
             return;
         }
         if (type instanceof ArrayType array) {
             if (isScalar(array.getComponentType(), unit)) {
-                keys.add(path);
+                keys.put(path, List.of());
             }
             return;
         }
@@ -114,7 +123,7 @@ final class BoundKeyCollector {
         }
         else if (COLLECTION_TYPES.contains(name) && arguments.size() == 1) {
             if (isScalar(arguments.getFirst(), unit)) {
-                keys.add(path);
+                keys.put(path, List.of());
             }
         }
         else {
@@ -140,6 +149,22 @@ final class BoundKeyCollector {
         }
         String name = classType.getNameAsString();
         return SCALAR_TYPES.contains(name) || declaredType(unit, name).filter(declared -> declared instanceof EnumDeclaration).isPresent();
+    }
+
+    /**
+     * Lists the constants of an enum declared in the same file in configuration form, the lower-case dashed spelling
+     * Artemis documents, for example {@code microsoft-foundry} for {@code MICROSOFT_FOUNDRY}.
+     *
+     * @param type declared property type.
+     * @param unit declaring compilation unit.
+     * @return enum constants in declaration order, or an empty list when the type is no enum of the file.
+     */
+    private static List<String> enumValues(Type type, CompilationUnit unit) {
+        if (!(type instanceof ClassOrInterfaceType classType)
+                || !(declaredType(unit, classType.getNameAsString()).orElse(null) instanceof EnumDeclaration declaration)) {
+            return List.of();
+        }
+        return declaration.getEntries().stream().map(entry -> entry.getNameAsString().toLowerCase(Locale.ROOT).replace('_', '-')).toList();
     }
 
     /**
@@ -219,6 +244,15 @@ final class BoundKeyCollector {
             result.append(Character.toLowerCase(normalized));
         }
         return result.toString();
+    }
+
+    /**
+     * Keys bound by one annotated type.
+     *
+     * @param keys bound keys, sorted.
+     * @param enumValues accepted values of the enum-typed bound keys, keyed by bound key.
+     */
+    record BoundKeys(List<String> keys, Map<String, List<String>> enumValues) {
     }
 
     /**

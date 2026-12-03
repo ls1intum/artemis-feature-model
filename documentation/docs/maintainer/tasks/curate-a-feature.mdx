@@ -68,7 +68,8 @@ When a key is missing, the pipeline cannot see it in the source, for example bec
 the feature, reject it with `action: exclude`.
 
 A `CONFIG_KEY_CATALOG_DRIFT` error means that Artemis neither gives a mapped key a default in its `application*.yml`
-files nor binds it in its sources.
+files nor binds it in its sources, or that a constant you set with `value` is no value Artemis accepts for the key; the
+message then lists the accepted values.
 Check the spelling of the keys you added. When the error names the module's own on/off key, the module is switched on
 by a key without a default, for example a service URL. Such a module needs a developer to decide how its configuration
 is mapped before it can be modeled.

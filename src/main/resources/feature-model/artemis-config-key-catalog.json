@@ -117,7 +117,11 @@
     },
     {
       "key" : "artemis.llm.presets.deimos.api",
-      "type" : "string"
+      "type" : "string",
+      "values" : [
+        "responses",
+        "embeddings"
+      ]
     },
     {
       "key" : "artemis.llm.presets.deimos.endpoint",
@@ -129,7 +133,11 @@
     },
     {
       "key" : "artemis.llm.presets.hyperion.api",
-      "type" : "string"
+      "type" : "string",
+      "values" : [
+        "responses",
+        "embeddings"
+      ]
     },
     {
       "key" : "artemis.llm.presets.hyperion.endpoint",

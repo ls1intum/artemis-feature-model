@@ -88,6 +88,10 @@ its `application*.yml` files give it a default or its sources bind it, through a
 language model endpoints under `artemis.llm`. When neither holds for a mapped key, the run fails with
 `CONFIG_KEY_CATALOG_DRIFT`: the pipeline cannot prove that Artemis knows the key.
 
+When a `@ConfigurationProperties` type binds a key to an enum, the catalog lists the enum constants as the only values
+of the key. A constant that the model writes to such a key must name one of them, or the run fails with the same code,
+because Artemis would refuse to start with that value.
+
 All of these findings block the run.
 
 ## Guided workflow checks
