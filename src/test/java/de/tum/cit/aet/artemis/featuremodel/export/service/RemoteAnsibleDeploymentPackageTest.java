@@ -182,7 +182,7 @@ class RemoteAnsibleDeploymentPackageTest {
             requiredNames.add(name.asString());
         }
         assertThat(requiredNames).contains("ARTEMIS_DATABASE_PASSWORD", "SERVER_HOSTNAME", "ARTEMIS_EMAIL_TEST");
-        assertThat(readiness.get("bindingCatalog").get("catalogVersion").asInt()).isEqualTo(5);
+        assertThat(readiness.get("bindingCatalog").get("catalogVersion").asInt()).isEqualTo(6);
         assertThat(readiness.get("bindingCatalog").get("collectionPin").asString()).isEqualTo(collectionPin);
         assertThat(readiness.get("model").get("id").asString()).isNotEmpty();
     }

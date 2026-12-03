@@ -41,20 +41,21 @@ class AnsibleBindingCatalogTest {
 
     /**
      * The environment-variable names that operators provide for the package, verbatim: the 8 identity values,
-     * including {@code ARTEMIS_UNIVERSITY_NAME} for the collection's installation-metadata check, and the 9
-     * secret-class values.
+     * including {@code ARTEMIS_UNIVERSITY_NAME} for the collection's installation-metadata check, and the 15
+     * secret-class values, among them the language model endpoints of Hyperion and Deimos.
      */
     private static final List<String> PROVISIONED_ENV_VAR_NAMES = List.of(
             "TESTSERVER_NAME", "SERVER_HOSTNAME", "ARTEMIS_EMAIL_TEST", "ARTEMIS_OPERATOR_NAME", "ARTEMIS_OPERATOR_ADMIN_NAME",
             "ARTEMIS_UNIVERSITY_NAME", "PROXY_SSL_CERTIFICATE_PATH", "PROXY_SSL_CERTIFICATE_KEY_PATH",
             "ARTEMIS_DATABASE_PASSWORD", "ARTEMIS_INTERNAL_ADMIN_PASSWORD", "ARTEMIS_JHIPSTER_JWT",
-            "ATHENA_URL", "ATHENA_SECRET", "IRIS_URL", "IRIS_SECRET", "LTI_OAUTH_SECRET", "SHARING_APIKEY");
+            "ATHENA_URL", "ATHENA_SECRET", "IRIS_URL", "IRIS_SECRET", "LTI_OAUTH_SECRET", "SHARING_APIKEY",
+            "HYPERION_LLM_BASE_URL", "HYPERION_LLM_API_KEY", "HYPERION_LLM_MODEL", "DEIMOS_LLM_BASE_URL", "DEIMOS_LLM_API_KEY", "DEIMOS_LLM_MODEL");
 
     @Test
     void bundledCatalogLoadsWithItsCollectionPinIdentity() {
         AnsibleBindingCatalog catalog = new AnsibleBindingCatalogLoader(resourceLoader, objectMapper).catalog();
 
-        assertThat(catalog.catalogVersion()).isEqualTo(5);
+        assertThat(catalog.catalogVersion()).isEqualTo(6);
         assertThat(catalog.collectionPin()).matches("[0-9a-f]{40}");
         assertThat(catalog.curationSource()).isNotBlank();
     }

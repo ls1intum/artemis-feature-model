@@ -45,6 +45,11 @@ The package deploys `sha-<commit>` for the source commit of the model, and every
 The fixtures match the collection pin of the binding catalog. The pinned collection deploys PostgreSQL only, so
 there is no MySQL fixture.
 
+The pin moved from `c46df33` to `65509d2` when the fork took over upstream main, which adds the `artemis_llm`
+configuration. The fixture selections contain neither Hyperion nor Deimos, and the variables that the structural
+files set kept their names and meaning, so no fixture changed. The reference inventory was not redeployed at the new
+pin.
+
 ## Variable descriptions
 
 The binding catalog describes every referenced environment variable in its `environment:` section. The package
