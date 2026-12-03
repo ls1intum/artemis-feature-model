@@ -157,7 +157,9 @@ class DeploymentPackageServiceTest {
         assertThat(section(overlay, "artemis", "llm", "endpoints")).containsOnlyKeys("hyperion", "deimos");
         assertThat(section(overlay, "artemis", "llm", "endpoints", "hyperion")).containsEntry("base-url", "${ARTEMIS_LLM_ENDPOINTS_HYPERION_BASE_URL}")
                 .containsEntry("api-key", "${ARTEMIS_LLM_ENDPOINTS_HYPERION_API_KEY}");
-        assertThat(section(overlay, "artemis", "llm", "presets", "deimos")).containsEntry("endpoint", "deimos").containsEntry("api", "chat-completions")
+        // The api binds to an Artemis enum, so it is a constant: Hyperion and Deimos chat through the Responses API.
+        assertThat(section(overlay, "artemis", "llm", "presets", "hyperion")).containsEntry("endpoint", "hyperion").containsEntry("api", "responses");
+        assertThat(section(overlay, "artemis", "llm", "presets", "deimos")).containsEntry("endpoint", "deimos").containsEntry("api", "responses")
                 .containsEntry("model", "${ARTEMIS_LLM_PRESETS_DEIMOS_MODEL}");
         assertThat(section(overlay, "artemis", "hyperion", "llm-presets")).containsEntry("default", "hyperion");
         assertThat(section(overlay, "artemis", "deimos")).containsEntry("llm-preset", "deimos");

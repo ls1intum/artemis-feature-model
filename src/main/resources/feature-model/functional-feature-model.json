@@ -819,7 +819,7 @@
           "target" : "application-feature-model.yml",
           "path" : "artemis.llm.presets.hyperion.api",
           "source" : "selection",
-          "valueWhenSelected" : "chat-completions",
+          "valueWhenSelected" : "responses",
           "valueWhenDeselected" : null,
           "secret" : false
         },
@@ -917,7 +917,7 @@
           "target" : "application-feature-model.yml",
           "path" : "artemis.llm.presets.deimos.api",
           "source" : "selection",
-          "valueWhenSelected" : "chat-completions",
+          "valueWhenSelected" : "responses",
           "valueWhenDeselected" : null,
           "secret" : false
         },

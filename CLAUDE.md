@@ -91,7 +91,7 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
 - Hyperion and Deimos each configure their own Artemis language model: the
   overlay writes `artemis.llm.endpoints.<feature>` (base URL and secret API key
   as placeholders), `artemis.llm.presets.<feature>` (constant endpoint name and
-  `chat-completions` API, model as placeholder), and the module's preset
+  `responses` API, model as placeholder), and the module's preset
   assignment (`artemis.hyperion.llm-presets.default`,
   `artemis.deimos.llm-preset`). Artemis refuses to start an enabled module
   without that assignment. Local Docker and IDE packages carry these keys;

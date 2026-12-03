@@ -65,7 +65,7 @@ features:
       - key: artemis.llm.presets.hyperion.model
 
       - key: artemis.llm.presets.hyperion.api
-        value: chat-completions
+        value: responses
 
       - key: artemis.hyperion.llm-presets.default
         value: hyperion
@@ -107,7 +107,7 @@ features:
       - key: artemis.llm.presets.deimos.model
 
       - key: artemis.llm.presets.deimos.api
-        value: chat-completions
+        value: responses
 
       - key: artemis.deimos.llm-preset
         value: deimos
