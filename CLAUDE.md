@@ -95,8 +95,9 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   assignment (`artemis.hyperion.llm-presets.default`,
   `artemis.deimos.llm-preset`). Artemis refuses to start an enabled module
   without that assignment. Local Docker and IDE packages carry these keys;
-  remote packages still refuse both features until the collection pin renders
-  `artemis.llm`.
+  remote packages bind the same per-feature endpoint and preset through the
+  collection's `artemis_llm` and `artemis_llm_assignments` variables, with
+  `artemis_hyperion_enabled` and `deimos` switching the modules on.
 - The classpath model and generated snapshots now share the technical subtree
   and drive both package modes. `dev-ide`
   applies the selected CI profile family while recording its developer-managed
@@ -130,15 +131,15 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   playbook, inventory membership wiring and group values, preflight script)
   plus remote metadata (`remote-readiness.json`, `env-references.json`).
   Values come from the curated Ansible binding catalog
-  (`src/main/resources/deployment-bindings/artemis-ansible-binding-catalog.yml`, catalog v5),
+  (`src/main/resources/deployment-bindings/artemis-ansible-binding-catalog.yml`, catalog v6),
   a YAML catalog using literal content blocks, stripped `#:` annotations,
   and derived group filenames and environment references. It is an
   application resource in both source modes, versioned by its collection
   pin (a commit of the `JTNing/artemis-ansible-collection` fork branch
   `feature-model/module-toggles`, pinned at
-  `c46df338a49406f1f0872289aff31a100e8fd772`) — never part of a model snapshot. Every
+  `65509d267ff719494d4760001a891298924bddc1`) — never part of a model snapshot. Every
   selectable feature must be classified `bound`/`no-op`/`unsupported`;
-  unclassified or inexpressible selections (MySQL, Jenkins, Hyperion, or Deimos) fail closed with a
+  unclassified or inexpressible selections (MySQL or Jenkins) fail closed with a
   controlled 400 naming the catalog identity or missing variable. This collection
   pin supports PostgreSQL only: upstream removed MySQL deployment support and
   hardcodes PostgreSQL JDBC and compose selection. The classpath default remains
@@ -163,7 +164,7 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   token and its test derives the tag from the loaded model. The package
   bakes no environment value at all: every identity and secret value is
   emitted as a `lookup('ansible.builtin.env', '<NAME>')` expression over the
-  user-provisioned environment-variable names (8 identity plus 9
+  user-provisioned environment-variable names (8 identity plus 15
   secret-class names; a mapping-conformance test pins the catalog's name set
   to them verbatim), the target-group section of `inventory/hosts` stays
   empty (the connection line is execution-environment-owned), and the

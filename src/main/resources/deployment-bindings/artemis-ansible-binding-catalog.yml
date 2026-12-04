@@ -3,9 +3,9 @@
 # Group filenames derive from membership + .yml.
 # Environment references and dotted consumers derive from lookups in parsed content.
 # environment: describes every referenced variable for administrators; the loader requires an exact match both ways.
-catalogVersion: 5
-collectionPin: "c46df338a49406f1f0872289aff31a100e8fd772"
-curationSource: "Curated against the pinned collection commit (upstream changes taken over: MySQL removal #245, valkey rename #246, rate-limit fixes #249, per-job build-agent auth #242). Value shapes follow the inventory samples of ls1intum/artemis-ansible and were verified by deploying generated packages to a single-node test server; the artemis_modules off-switches come from the JTNing/artemis-ansible-collection branch feature-model/module-toggles; environment-variable names follow the set that operators provide for the package."
+catalogVersion: 6
+collectionPin: "65509d267ff719494d4760001a891298924bddc1"
+curationSource: "Curated against the pinned collection commit (upstream changes taken over: MySQL removal #245, valkey rename #246, rate-limit fixes #249, per-job build-agent auth #242, AtlasML removal #282, agent access #285, explicit artemis.llm configuration #287). Value shapes follow the inventory samples of ls1intum/artemis-ansible and were verified by deploying generated packages to a single-node test server; the artemis_modules off-switches come from the JTNing/artemis-ansible-collection branch feature-model/module-toggles; environment-variable names follow the set that operators provide for the package."
 files:
   targetMain:
     content: |-
@@ -99,6 +99,12 @@ environment:
   ATHENA_SECRET: "Shared secret for Athena, from the Athena operator."
   LTI_OAUTH_SECRET: "OAuth secret for LTI launches, paired with the fixed key `artemis_lti_key`; agreed with the learning platform's administrator."
   SHARING_APIKEY: "API key of the exercise sharing platform, from its operator."
+  HYPERION_LLM_BASE_URL: "Base URL of the OpenAI-compatible language model endpoint Hyperion uses, including the version prefix, for example `https://api.openai.com/v1`."
+  HYPERION_LLM_API_KEY: "API key of that endpoint for Hyperion, from the model provider."
+  HYPERION_LLM_MODEL: "Model Hyperion calls on that endpoint through the Responses API, for example `gpt-5.4`."
+  DEIMOS_LLM_BASE_URL: "Base URL of the OpenAI-compatible language model endpoint Deimos uses, including the version prefix. Deimos sends student code to it, so a self-hosted model is a natural choice."
+  DEIMOS_LLM_API_KEY: "API key of that endpoint for Deimos, from the model provider."
+  DEIMOS_LLM_MODEL: "Model Deimos calls on that endpoint through the Responses API."
 technical:
   database:
     mysql:
@@ -243,21 +249,53 @@ features:
     binding: "bound"
     gating: "deselected"
     membership: "artemistests_without_atlas"
-    evidence: "artemis.atlas.enabled defaults to true in the image-shipped application-core.yml, so an absent atlas variable leaves the module enabled and the explicit false is the only off-switch (guard in artemis.env.j2: atlas is defined). A selected atlas needs no values because the image default already enables it. The nested atlasml block is deliberately not emitted; its image default is disabled."
+    evidence: "artemis.atlas.enabled defaults to true in the image-shipped application-core.yml, so an absent atlas variable leaves the module enabled and the explicit false is the only off-switch (guard in artemis.env.j2: atlas is defined). A selected atlas needs no values because the image default already enables it. The nested atlasllm block is not emitted; its image default is disabled."
     content: |-
       ---
       atlas:
         enabled: false
   hyperion:
-    binding: "unsupported"
-    unsupportedWhen: "selected"
-    reason: "Artemis now configures language models under artemis.llm with endpoints, presets, and per-module preset assignments, and refuses to start an enabled Hyperion without them. The pinned Ansible collection still renders only the replaced spring.ai.openai keys, so leave Hyperion off for a remote server."
-    evidence: "Artemis #14726 replaced spring.ai.openai with artemis.llm; LlmConfigurationValidator rejects an active module without a preset assignment. The collection's artemis.env.j2 renders SPRING_AI_OPENAI_* only."
+    binding: "bound"
+    membership: "artemistests_hyperion"
+    evidence: "artemis.env.j2 renders artemis_hyperion_enabled as ARTEMIS_HYPERION_ENABLED, artemis_llm as ARTEMIS_LLM_* and artemis_llm_assignments as one variable per assignment. Artemis refuses to start an enabled Hyperion without a preset assignment, so Hyperion gets its own endpoint and preset, named like the overlay of the local packages; hash_behaviour = merge combines them with those of Deimos. The api is a constant because Artemis binds it to an enum (responses or embeddings)."
+    content: |-
+      ---
+      artemis_hyperion_enabled: true
+
+      artemis_llm:
+        endpoints:
+          hyperion:
+            base-url: "{{ lookup('ansible.builtin.env', 'HYPERION_LLM_BASE_URL') }}"
+            api-key: "{{ lookup('ansible.builtin.env', 'HYPERION_LLM_API_KEY') }}"
+        presets:
+          hyperion:
+            endpoint: hyperion
+            model: "{{ lookup('ansible.builtin.env', 'HYPERION_LLM_MODEL') }}"
+            api: responses
+
+      artemis_llm_assignments:
+        hyperion.llm-presets.default: hyperion
   deimos:
-    binding: "unsupported"
-    unsupportedWhen: "selected"
-    reason: "Artemis now configures language models under artemis.llm with endpoints, presets, and per-module preset assignments, and refuses to start an enabled Deimos without them. The pinned Ansible collection still renders only the replaced artemis.deimos.llm keys, so leave Deimos off for a remote server."
-    evidence: "Artemis #14726 replaced artemis.deimos.llm with artemis.deimos.llm-preset; LlmConfigurationValidator rejects an active module without a preset assignment. The collection's artemis.env.j2 renders ARTEMIS_DEIMOS_LLM_* only."
+    binding: "bound"
+    membership: "artemistests_deimos"
+    evidence: "Guard in artemis.env.j2: deimos is defined renders ARTEMIS_DEIMOS_ENABLED; an empty mapping enables Deimos without the replaced deimos.llm block, which llm_checks.yml refuses. Deimos gets its own endpoint and preset under artemis_llm and the assignment deimos.llm-preset, so an administrator can point it at a self-hosted model; hash_behaviour = merge combines them with those of Hyperion."
+    content: |-
+      ---
+      deimos: {}
+
+      artemis_llm:
+        endpoints:
+          deimos:
+            base-url: "{{ lookup('ansible.builtin.env', 'DEIMOS_LLM_BASE_URL') }}"
+            api-key: "{{ lookup('ansible.builtin.env', 'DEIMOS_LLM_API_KEY') }}"
+        presets:
+          deimos:
+            endpoint: deimos
+            model: "{{ lookup('ansible.builtin.env', 'DEIMOS_LLM_MODEL') }}"
+            api: responses
+
+      artemis_llm_assignments:
+        deimos.llm-preset: deimos
   lti:
     binding: "bound"
     membership: "artemistests_lti"
@@ -306,6 +344,9 @@ features:
         apikey: "{{ lookup('ansible.builtin.env', 'SHARING_APIKEY') }}"
         actionname: "Export to Artemis@{{ var_server_hostname }}"
   agent-access:
-    binding: "unsupported"
-    unsupportedWhen: "selected"
-    reason: "The pinned Ansible collection has no binding for artemis.agent-access.enabled. Choose Docker runtime or IntelliJ IDE development setup to enable Agent Access."
+    binding: "bound"
+    membership: "artemistests_agent_access"
+    evidence: "artemis.env.j2 renders ARTEMIS_AGENTACCESS_ENABLED and the token lifetime from artemis_agent_access_max_lifetime_in_days (collection default 90) when artemis_agent_access_enabled is true; the collection default is false, like the Artemis default."
+    content: |-
+      ---
+      artemis_agent_access_enabled: true
