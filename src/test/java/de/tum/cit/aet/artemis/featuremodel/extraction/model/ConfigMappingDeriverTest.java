@@ -57,7 +57,7 @@ class ConfigMappingDeriverTest {
     @Test
     void collectsKeysUnderPrefixesOfGuardedFilesAndUnderTheEnabledKeyNamespace() {
         ExtractedConfigInjection properties = injection("src/main/java/alpha/AlphaProperties.java", List.of("AlphaEnabled"), List.of(),
-                List.of(new ConfigurationPropertiesPrefix("artemis.alpha.connector", "AlphaProperties")));
+                List.of(new ConfigurationPropertiesPrefix("artemis.alpha.connector", "AlphaProperties", List.of(), Map.of())));
         ExtractedConfigurationDefaults defaults = defaults(Map.of(
                 "artemis.alpha.enabled", Boolean.TRUE,
                 "artemis.alpha.url", "http://localhost:8000",
@@ -99,9 +99,9 @@ class ConfigMappingDeriverTest {
     @Test
     void manifestEntriesConfirmAddAndRejectDerivedKeys() {
         ResolvedFeatureScope alpha = functionalAlpha(List.of(
-                new ConfigurationEntry("artemis.alpha.chat-model", null, null),
-                new ConfigurationEntry("spring.ai.alpha.api-key", true, FeatureScopeManifest.CONFIGURATION_ACTION_INCLUDE),
-                new ConfigurationEntry("artemis.alpha.callback-url", null, FeatureScopeManifest.CONFIGURATION_ACTION_EXCLUDE)));
+                new ConfigurationEntry("artemis.alpha.chat-model", null, null, null),
+                new ConfigurationEntry("spring.ai.alpha.api-key", true, FeatureScopeManifest.CONFIGURATION_ACTION_INCLUDE, null),
+                new ConfigurationEntry("artemis.alpha.callback-url", null, FeatureScopeManifest.CONFIGURATION_ACTION_EXCLUDE, null)));
         ExtractedConfigurationDefaults defaults = defaults(Map.of(
                 "artemis.alpha.chat-model", "gpt-4o",
                 "artemis.alpha.url", "<your-url>",
@@ -152,11 +152,30 @@ class ConfigMappingDeriverTest {
     @Test
     void aMemberWithoutEmittedInputsRequiresNoCapabilityAndAConfirmedSecretRequiresOnlyTheSecretOne() {
         ConfigMappingDeriver.Result none = deriver.derive(List.of(functionalAlpha(List.of())), List.of(), defaults(Map.of()), List.of(alphaCandidate()), List.of());
-        ConfigMappingDeriver.Result secretOnly = deriver.derive(List.of(functionalAlpha(List.of(new ConfigurationEntry("spring.ai.alpha.api-key", true, null)))),
+        ConfigMappingDeriver.Result secretOnly = deriver.derive(
+                List.of(functionalAlpha(List.of(new ConfigurationEntry("spring.ai.alpha.api-key", true, null, null)))),
                 List.of(), defaults(Map.of()), List.of(alphaCandidate()), List.of());
 
         assertThat(none.resolvedFeatures().getFirst().requiresCapabilities()).isEmpty();
         assertThat(secretOnly.resolvedFeatures().getFirst().requiresCapabilities()).containsExactly("alpha-secret");
+    }
+
+    @Test
+    void emitsAManifestValueAsAConstantThatRequiresNoCapability() {
+        ConfigMappingDeriver.Result result = deriver.derive(
+                List.of(functionalAlpha(List.of(new ConfigurationEntry("artemis.llm.presets.alpha.endpoint", null, null, "alpha"),
+                        new ConfigurationEntry("artemis.llm.endpoints.alpha.api-key", true, null, null)))),
+                List.of(), defaults(Map.of()), List.of(alphaCandidate()), List.of());
+
+        assertThat(mappingsOf(result, "alpha")).first().satisfies(mapping -> {
+            assertThat(mapping.path()).isEqualTo("artemis.llm.presets.alpha.endpoint");
+            assertThat(mapping.source()).isEqualTo("selection");
+            assertThat(mapping.valueWhenSelected()).isEqualTo("alpha");
+            assertThat(mapping.valueWhenDeselected()).isNull();
+            assertThat(mapping.secret()).isNull();
+        });
+        assertThat(resolutionOf(result, "alpha", "artemis.llm.presets.alpha.endpoint").detail()).contains("constant 'alpha'");
+        assertThat(result.resolvedFeatures().getFirst().requiresCapabilities()).as("a constant is no deployment input").containsExactly("alpha-secret");
     }
 
     @Test
@@ -223,7 +242,7 @@ class ConfigMappingDeriverTest {
     @Test
     void joinsDeclaredProfilesAndEmitsTechnicalConfirmationsBeforeDerivedKeys() {
         ResolvedFeatureScope localci = technical("profile:localci", "integrated-code-lifecycle", "ci-group", List.of("localci", "buildagent"),
-                List.of(new ConfigurationEntry("artemis.ci.token", true, null)));
+                List.of(new ConfigurationEntry("artemis.ci.token", true, null, null)));
         ExtractedConfigInjection guarded = new ExtractedConfigInjection("src/main/java/localci/LocalCiService.java", "de.tum.cit.aet.artemis", List.of(),
                 List.of("PROFILE_LOCALCI"), List.of("artemis.ci.url"), List.of());
 

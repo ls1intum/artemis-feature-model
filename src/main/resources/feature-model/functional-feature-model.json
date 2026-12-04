@@ -770,7 +770,10 @@
         "teacher",
         "maintainer"
       ],
-      "requiresCapabilities" : [ ],
+      "requiresCapabilities" : [
+        "hyperion-service",
+        "hyperion-secret"
+      ],
       "artifactMappings" : [
         {
           "target" : "application-feature-model.yml",
@@ -778,6 +781,54 @@
           "source" : "selection",
           "valueWhenSelected" : true,
           "valueWhenDeselected" : false,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.endpoints.hyperion.base-url",
+          "source" : "environment",
+          "valueWhenSelected" : null,
+          "valueWhenDeselected" : null,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.endpoints.hyperion.api-key",
+          "source" : "environment",
+          "valueWhenSelected" : null,
+          "valueWhenDeselected" : null,
+          "secret" : true
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.presets.hyperion.endpoint",
+          "source" : "selection",
+          "valueWhenSelected" : "hyperion",
+          "valueWhenDeselected" : null,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.presets.hyperion.model",
+          "source" : "environment",
+          "valueWhenSelected" : null,
+          "valueWhenDeselected" : null,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.presets.hyperion.api",
+          "source" : "selection",
+          "valueWhenSelected" : "responses",
+          "valueWhenDeselected" : null,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.hyperion.llm-presets.default",
+          "source" : "selection",
+          "valueWhenSelected" : "hyperion",
+          "valueWhenDeselected" : null,
           "secret" : false
         }
       ],
@@ -817,7 +868,10 @@
         "teacher",
         "maintainer"
       ],
-      "requiresCapabilities" : [ ],
+      "requiresCapabilities" : [
+        "deimos-service",
+        "deimos-secret"
+      ],
       "artifactMappings" : [
         {
           "target" : "application-feature-model.yml",
@@ -825,6 +879,54 @@
           "source" : "selection",
           "valueWhenSelected" : true,
           "valueWhenDeselected" : false,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.endpoints.deimos.base-url",
+          "source" : "environment",
+          "valueWhenSelected" : null,
+          "valueWhenDeselected" : null,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.endpoints.deimos.api-key",
+          "source" : "environment",
+          "valueWhenSelected" : null,
+          "valueWhenDeselected" : null,
+          "secret" : true
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.presets.deimos.endpoint",
+          "source" : "selection",
+          "valueWhenSelected" : "deimos",
+          "valueWhenDeselected" : null,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.presets.deimos.model",
+          "source" : "environment",
+          "valueWhenSelected" : null,
+          "valueWhenDeselected" : null,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.llm.presets.deimos.api",
+          "source" : "selection",
+          "valueWhenSelected" : "responses",
+          "valueWhenDeselected" : null,
+          "secret" : false
+        },
+        {
+          "target" : "application-feature-model.yml",
+          "path" : "artemis.deimos.llm-preset",
+          "source" : "selection",
+          "valueWhenSelected" : "deimos",
+          "valueWhenDeselected" : null,
           "secret" : false
         }
       ],

@@ -459,6 +459,24 @@ class FeatureManifestLoaderTest {
                 .isInstanceOf(FeatureManifestException.class).hasMessageContaining("a rejected key is never emitted");
     }
 
+    @Test
+    void loadsAConfigurationEntryValue() {
+        FeatureScopeManifest manifest = featuresWithConfiguration("{ key: artemis.alpha.llm-preset, value: alpha }");
+
+        assertThat(manifest.features().getFirst().configuration()).singleElement().satisfies(entry -> {
+            assertThat(entry.value()).isEqualTo("alpha");
+            assertThat(entry.secret()).isNull();
+        });
+    }
+
+    @Test
+    void rejectsAConfigurationEntryValueOnAnExcludeEntryOrWithASecretFlag() {
+        assertThatThrownBy(() -> featuresWithConfiguration("{ key: artemis.alpha.llm-preset, action: exclude, value: alpha }"))
+                .isInstanceOf(FeatureManifestException.class).hasMessageContaining("a rejected key is never emitted");
+        assertThatThrownBy(() -> featuresWithConfiguration("{ key: artemis.alpha.llm-preset, value: alpha, secret: false }"))
+                .isInstanceOf(FeatureManifestException.class).hasMessageContaining("never a secret");
+    }
+
     /**
      * Loads a manifest with one features entry carrying configuration entries.
      *

@@ -16,7 +16,7 @@ recognize such a change and where to adapt this repository.
 | `EXTRACTOR_ERROR` | A scanned file changed its structure, and the scanner cannot read it |
 | `MANIFEST_ORPHAN_ANCHOR` together with `UNDECLARED_CANDIDATE` | A module was renamed |
 | `MANIFEST_ORPHAN_ANCHOR` for a technical feature | A Spring profile or a Compose file of a technical feature was renamed |
-| `CONFIG_KEY_CATALOG_DRIFT` | A configuration key that the model maps was renamed or removed |
+| `CONFIG_KEY_CATALOG_DRIFT` | A configuration key that the model maps was renamed or removed, or an enum value that the manifest writes |
 
 An example: when Artemis moved its Docker Compose files from `docker/` to `deployment/docker/`, the scan stopped
 finding the database stacks. The run failed with `MANIFEST_ORPHAN_ANCHOR` for `infra:mysql` and `infra:postgres`,
@@ -54,7 +54,7 @@ rename the features entry, and then every reference to the old id: the options a
 
 A key that the pipeline derives follows on its own, because the pipeline reads the new name from the source. A key that
 a configuration entry of the manifest declares needs an update of its `key`. The pipeline rebuilds the config-key
-catalog from the mappings and the Artemis defaults, so the catalog follows on its own. The application's copy of the
+catalog from the mappings and what Artemis declares, so the catalog follows on its own. The application's copy of the
 catalog changes with the next fixture refresh; a test fails as long as a mapping in the classpath model is missing from
 that copy.
 

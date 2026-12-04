@@ -88,6 +88,15 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   variables override the dummies. The review page offers a deployment-target picker;
   the guided workflow itself has no deployment decisions. Artifact mappings
   only reach the overlay when they target `application-feature-model.yml`.
+- Hyperion and Deimos each configure their own Artemis language model: the
+  overlay writes `artemis.llm.endpoints.<feature>` (base URL and secret API key
+  as placeholders), `artemis.llm.presets.<feature>` (constant endpoint name and
+  `responses` API, model as placeholder), and the module's preset
+  assignment (`artemis.hyperion.llm-presets.default`,
+  `artemis.deimos.llm-preset`). Artemis refuses to start an enabled module
+  without that assignment. Local Docker and IDE packages carry these keys;
+  remote packages still refuse both features until the collection pin renders
+  `artemis.llm`.
 - The classpath model and generated snapshots now share the technical subtree
   and drive both package modes. `dev-ide`
   applies the selected CI profile family while recording its developer-managed
@@ -228,7 +237,8 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   version and the template's `packageContract`.
 - The generated overlay is statically validated against a curated Artemis config
   key catalog (`src/main/resources/feature-model/artemis-config-key-catalog.json`):
-  unknown keys and value-type mismatches are reported without booting Artemis.
+  unknown keys, value-type mismatches, and values outside an enum key's
+  accepted values are reported without booting Artemis.
   The verdict ships as `metadata/static-config-validation.json`, a
   `static-config-keys` runtime check, and a `validate-package.sh` gate, and runs
   as a branch-scoped CI workflow. A drift-guard test fails when a model mapping
@@ -281,7 +291,8 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   members through their condition class, technical members through their
   `@Profile` constant), and the required capabilities from the emitted
   deployment inputs. `configuration` entries on either entry kind confirm, add,
-  or reject keys and take precedence over derivation; the outcome is persisted
+  or reject keys and take precedence over derivation, and an entry with a
+  `value` emits that constant instead of a deployment input; the outcome is persisted
   as `model/config-derivation.json`. The retired sections and fields
   (`include`, `exclude`, `provisional`, `renames`, `anchor` and
   `artifactMappings` on entries, `requiresCapabilities`, `providesCapabilities`,
@@ -308,7 +319,13 @@ This MVP does not use a database, Liquibase, authentication, authorization, Helm
   integrated-code-lifecycle/jenkins as maintainer-only xor groups plus the
   mandatory `localvc` baseline, enforced through `alternative` group relations
   and their derived `excludes` constraints) — regenerates the Artemis config-key catalog
-  from the scanned YAML defaults, validates model and bundled workflow through
+  from the scanned YAML defaults and the configuration bindings of the Artemis
+  sources (`@Value` placeholders, including same-file string constants, and the
+  keys `@ConfigurationProperties` types bind, with a map key as a `*` segment,
+  and the constants of a same-file enum as a key's accepted values, which a
+  manifest constant must name),
+  so keys Artemis ships without a default, such as `artemis.llm`, stay
+  provable; validates model and bundled workflow through
   the shared loader/integrity/diagnostics code paths, and independently compares
   the emitted model with the resolved manifest contract, including membership,
   names/descriptions, kind/category/defaults, hierarchy and group semantics,

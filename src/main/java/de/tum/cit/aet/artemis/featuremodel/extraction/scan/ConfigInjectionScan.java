@@ -3,7 +3,9 @@ package de.tum.cit.aet.artemis.featuremodel.extraction.scan;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -11,9 +13,13 @@ import java.util.regex.Pattern;
 
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.Node;
+import com.github.javaparser.ast.body.FieldDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
+import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.expr.AnnotationExpr;
+import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.ClassExpr;
+import com.github.javaparser.ast.expr.EnclosedExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.NameExpr;
@@ -31,7 +37,7 @@ import de.tum.cit.aet.artemis.featuremodel.extraction.source.SourceScanResult;
 
 /**
  * Scans production Java sources for guarded configuration injection sites: {@code @Value("${...}")} placeholder keys
- * and {@code @ConfigurationProperties} prefixes, together with the file's {@code @Conditional(*Enabled.class)} and
+ * and {@code @ConfigurationProperties} prefixes with the keys they bind, together with the file's {@code @Conditional(*Enabled.class)} and
  * {@code @Profile} guards. Only files containing one of the two injection markers are parsed, so the structural pass
  * stays proportional to the configuration surface instead of the whole source tree. A single unparseable file is
  * reported and skipped.
@@ -82,14 +88,15 @@ class ConfigInjectionScan {
      */
     private Optional<ExtractedConfigInjection> scanFile(String content, String file) {
         CompilationUnit unit = JavaSourceParser.parse(content, file);
+        Map<String, String> stringConstants = stringConstantsOf(unit);
         TreeSet<String> valueKeys = new TreeSet<>();
         TreeSet<String> conditionGuards = new TreeSet<>();
         TreeSet<String> profileGuards = new TreeSet<>();
         List<ConfigurationPropertiesPrefix> prefixes = new ArrayList<>();
         for (AnnotationExpr annotation : unit.findAll(AnnotationExpr.class)) {
             switch (annotation.getName().getIdentifier()) {
-                case ArtemisSourceConventions.Symbols.VALUE_ANNOTATION -> collectPlaceholderKeys(annotation, valueKeys);
-                case ArtemisSourceConventions.Symbols.CONFIGURATION_PROPERTIES_ANNOTATION -> collectPrefix(annotation, prefixes);
+                case ArtemisSourceConventions.Symbols.VALUE_ANNOTATION -> collectPlaceholderKeys(annotation, stringConstants, valueKeys);
+                case ArtemisSourceConventions.Symbols.CONFIGURATION_PROPERTIES_ANNOTATION -> collectPrefix(annotation, unit, prefixes);
                 case ArtemisSourceConventions.Symbols.CONDITIONAL_ANNOTATION -> collectConditionGuards(annotation, conditionGuards);
                 case ArtemisSourceConventions.Symbols.PROFILE_ANNOTATION -> collectProfileGuards(annotation, profileGuards);
                 default -> {
@@ -107,30 +114,78 @@ class ConfigInjectionScan {
     }
 
     /**
-     * Collects the placeholder keys of one {@code @Value} annotation, stripping default values after the colon.
+     * Collects the placeholder keys of one {@code @Value} annotation, stripping default values after the colon. The
+     * value may concatenate string literals and string constants of the same file, as in {@code "${" + KEY + ":}"};
+     * an expression with any other part is skipped.
      *
      * @param annotation parsed annotation.
+     * @param stringConstants string constants declared in the file, by simple name.
      * @param valueKeys key sink.
      */
-    private void collectPlaceholderKeys(AnnotationExpr annotation, TreeSet<String> valueKeys) {
-        annotationValue(annotation).ifPresent(value -> {
-            if (value instanceof StringLiteralExpr literal) {
-                Matcher matcher = PLACEHOLDER_PATTERN.matcher(literal.getValue());
-                while (matcher.find()) {
-                    valueKeys.add(matcher.group(1).strip());
-                }
+    private void collectPlaceholderKeys(AnnotationExpr annotation, Map<String, String> stringConstants, TreeSet<String> valueKeys) {
+        annotationValue(annotation).flatMap(value -> constantText(value, stringConstants)).ifPresent(text -> {
+            Matcher matcher = PLACEHOLDER_PATTERN.matcher(text);
+            while (matcher.find()) {
+                valueKeys.add(matcher.group(1).strip());
             }
         });
     }
 
     /**
+     * Evaluates a string expression built from literals, same-file string constants, and concatenation.
+     *
+     * @param expression parsed expression.
+     * @param stringConstants string constants declared in the file, by simple name.
+     * @return the text, or empty when a part is not a literal or a known constant.
+     */
+    private Optional<String> constantText(Expression expression, Map<String, String> stringConstants) {
+        return switch (expression) {
+            case StringLiteralExpr literal -> Optional.of(literal.getValue());
+            case NameExpr name -> Optional.ofNullable(stringConstants.get(name.getNameAsString()));
+            case EnclosedExpr enclosed -> constantText(enclosed.getInner(), stringConstants);
+            case BinaryExpr binary when binary.getOperator() == BinaryExpr.Operator.PLUS ->
+                constantText(binary.getLeft(), stringConstants).flatMap(left -> constantText(binary.getRight(), stringConstants).map(right -> left + right));
+            default -> Optional.empty();
+        };
+    }
+
+    /**
+     * Collects the static final string fields of a file whose initializer is a string literal. A name declared twice
+     * with different values is left out, because a reference to it is ambiguous.
+     *
+     * @param unit parsed compilation unit.
+     * @return constant values by simple field name.
+     */
+    private Map<String, String> stringConstantsOf(CompilationUnit unit) {
+        Map<String, String> constants = new HashMap<>();
+        List<String> ambiguous = new ArrayList<>();
+        for (FieldDeclaration field : unit.findAll(FieldDeclaration.class)) {
+            if (!field.isStatic() || !field.isFinal()) {
+                continue;
+            }
+            for (VariableDeclarator variable : field.getVariables()) {
+                if (variable.getInitializer().orElse(null) instanceof StringLiteralExpr literal) {
+                    String previous = constants.putIfAbsent(variable.getNameAsString(), literal.getValue());
+                    if (previous != null && !previous.equals(literal.getValue())) {
+                        ambiguous.add(variable.getNameAsString());
+                    }
+                }
+            }
+        }
+        ambiguous.forEach(constants::remove);
+        return constants;
+    }
+
+    /**
      * Collects the prefix of one {@code @ConfigurationProperties} annotation, from the {@code prefix} attribute or
-     * the single-member value, together with the nearest enclosing type declaration.
+     * the single-member value, together with the nearest enclosing type declaration and, for an annotated type, the
+     * keys it binds.
      *
      * @param annotation parsed annotation.
+     * @param unit parsed compilation unit, used to resolve nested types of the bound keys.
      * @param prefixes prefix sink.
      */
-    private void collectPrefix(AnnotationExpr annotation, List<ConfigurationPropertiesPrefix> prefixes) {
+    private void collectPrefix(AnnotationExpr annotation, CompilationUnit unit, List<ConfigurationPropertiesPrefix> prefixes) {
         Expression value = switch (annotation) {
             case SingleMemberAnnotationExpr single -> single.getMemberValue();
             case NormalAnnotationExpr normal -> normal.getPairs().stream()
@@ -139,7 +194,10 @@ class ConfigInjectionScan {
             default -> null;
         };
         if (value instanceof StringLiteralExpr literal && !literal.getValue().isBlank()) {
-            prefixes.add(new ConfigurationPropertiesPrefix(literal.getValue(), declaringTypeOf(annotation)));
+            BoundKeyCollector.BoundKeys boundKeys = annotation.getParentNode().orElse(null) instanceof TypeDeclaration<?> annotatedType
+                    ? BoundKeyCollector.boundKeys(annotatedType, literal.getValue(), unit)
+                    : new BoundKeyCollector.BoundKeys(List.of(), Map.of());
+            prefixes.add(new ConfigurationPropertiesPrefix(literal.getValue(), declaringTypeOf(annotation), boundKeys.keys(), boundKeys.enumValues()));
         }
     }
 

@@ -1,6 +1,9 @@
 package de.tum.cit.aet.artemis.featuremodel.export.domain;
 
 import java.util.List;
+import java.util.Locale;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Catalog of the Artemis configuration keys the generated overlay is allowed to contain, together with the value type
@@ -41,7 +44,29 @@ public record ArtemisConfigKeyCatalog(String catalogVersion, String verifiedAgai
      *
      * @param key dotted Artemis configuration key.
      * @param type accepted value type, one of {@link #TYPE_BOOLEAN}, {@link #TYPE_STRING}, or {@link #TYPE_URL}.
+     * @param values the only string values Artemis accepts, for a key it binds to an enum; empty for any other key.
      */
-    public record CatalogKey(String key, String type) {
+    public record CatalogKey(String key, String type, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> values) {
+
+        /** Normalizes the accepted values to an immutable list. */
+        public CatalogKey {
+            values = values == null ? List.of() : List.copyOf(values);
+        }
+
+        /**
+         * Checks whether Artemis accepts a string value for the key. Spring Boot binds an enum ignoring case and every
+         * character that is no letter or digit, so {@code chat-completions} and {@code CHAT_COMPLETIONS} name the same
+         * constant.
+         *
+         * @param value string value.
+         * @return true when the key accepts any value or the value names one of its accepted values.
+         */
+        public boolean accepts(String value) {
+            return values.isEmpty() || values.stream().anyMatch(accepted -> canonical(accepted).equals(canonical(value)));
+        }
+
+        private static String canonical(String value) {
+            return value.replaceAll("[^A-Za-z0-9]", "").toLowerCase(Locale.ROOT);
+        }
     }
 }

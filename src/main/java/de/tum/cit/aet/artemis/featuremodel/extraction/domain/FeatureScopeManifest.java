@@ -127,15 +127,17 @@ public record FeatureScopeManifest(int manifestVersion, List<FeatureEntry> featu
     }
 
     /**
-     * One configuration-key confirmation or exception of a member. An include entry adds or confirms a key as a
-     * deployment input in declaration order; an exclude entry rejects a derived key.
+     * One configuration-key confirmation or exception of a member. An include entry adds or confirms a key in
+     * declaration order, as a deployment input or, with a value, as a constant; an exclude entry rejects a derived key.
      *
      * @param key dotted configuration key.
      * @param secret whether the value is a secret; null defers to the derived classification.
      * @param action {@link #CONFIGURATION_ACTION_INCLUDE} or {@link #CONFIGURATION_ACTION_EXCLUDE}; null defaults to
      *            include.
+     * @param value constant the overlay writes while the member is selected, such as the name of an Artemis LLM preset;
+     *            null makes the key a deployment input.
      */
-    public record ConfigurationEntry(String key, Boolean secret, String action) {
+    public record ConfigurationEntry(String key, Boolean secret, String action, String value) {
     }
 
     /**
