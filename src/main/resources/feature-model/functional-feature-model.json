@@ -2,9 +2,9 @@
   "model" : {
     "id" : "artemis-generated-feature-model",
     "name" : "Artemis Generated Feature Model",
-    "version" : "0.1.0+e0962ac7ae3c",
+    "version" : "0.1.0+e07203657cdf",
     "status" : "generated",
-    "sourceCommitSha" : "e0962ac7ae3c51233631b4faad0dd10aca0fb4c3"
+    "sourceCommitSha" : "e07203657cdf62260e93aa8312d0ac67f65c7458"
   },
   "features" : [
     {
