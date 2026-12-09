@@ -306,14 +306,36 @@ class RemoteAnsibleEmissionPlannerTest {
     }
 
     @Test
-    void selectedLanguageModelFeaturesFailClosed() {
-        for (String featureId : List.of("hyperion", "deimos")) {
-            Set<String> selection = fullSelection();
-            selection.add(featureId);
+    void selectedAgentAccessSwitchesTheCollectionFlagOn() {
+        Set<String> selection = fullSelection();
+        selection.add("agent-access");
 
-            assertThatThrownBy(() -> planner.plan(model, selection, labEnvironment())).as(featureId)
-                    .isInstanceOf(ArtifactGenerationException.class).hasMessageContaining(featureId).hasMessageContaining("artemis.llm");
-        }
+        RemoteAnsibleEmissionPlan plan = planner.plan(model, selection, labEnvironment());
+
+        assertThat(fileContent(plan, RemoteAnsibleEmissionPlanner.HOSTS_FILE)).contains("[artemistests_agent_access:children]\nartemislocal");
+        assertThat(fileContent(plan, "inventory/group_vars/artemistests_agent_access.yml")).isEqualTo("---\nartemis_agent_access_enabled: true");
+        assertThat(filePaths(planner.plan(model, fullSelection(), labEnvironment()))).doesNotContain("inventory/group_vars/artemistests_agent_access.yml");
+    }
+
+    @Test
+    void selectedLanguageModelFeaturesConfigureTheirOwnEndpointAndPreset() {
+        Set<String> selection = fullSelection();
+        selection.addAll(List.of("hyperion", "deimos"));
+
+        RemoteAnsibleEmissionPlan plan = planner.plan(model, selection, labEnvironment());
+
+        assertThat(fileContent(plan, RemoteAnsibleEmissionPlanner.HOSTS_FILE)).contains("[artemistests_hyperion:children]\nartemislocal")
+                .contains("[artemistests_deimos:children]\nartemislocal");
+        assertThat(fileContent(plan, "inventory/group_vars/artemistests_hyperion.yml")).startsWith("---\nartemis_hyperion_enabled: true\n")
+                .contains("base-url: \"{{ lookup('ansible.builtin.env', 'HYPERION_LLM_BASE_URL') }}\"").contains("endpoint: hyperion")
+                .contains("api: responses").contains("hyperion.llm-presets.default: hyperion");
+        assertThat(fileContent(plan, "inventory/group_vars/artemistests_deimos.yml")).startsWith("---\ndeimos: {}\n")
+                .contains("api-key: \"{{ lookup('ansible.builtin.env', 'DEIMOS_LLM_API_KEY') }}\"").contains("deimos.llm-preset: deimos");
+        assertThat(plan.envReferences()).filteredOn(reference -> reference.envVar().contains("_LLM_")).extracting(RemoteAnsibleEmissionPlan.PlannedEnvReference::envVar)
+                .containsExactlyInAnyOrder("HYPERION_LLM_BASE_URL", "HYPERION_LLM_API_KEY", "HYPERION_LLM_MODEL", "DEIMOS_LLM_BASE_URL", "DEIMOS_LLM_API_KEY",
+                        "DEIMOS_LLM_MODEL");
+        assertThat(planner.plan(model, fullSelection(), labEnvironment()).requiredEnvironmentVariables()).as("deselected, neither feature needs a value")
+                .noneMatch(name -> name.contains("_LLM_"));
     }
 
     @Test

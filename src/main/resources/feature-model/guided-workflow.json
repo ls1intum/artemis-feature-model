@@ -694,8 +694,7 @@
                 "Your course team uses coding agents to prepare teaching material."
               ],
               "thingsToKnow": [
-                "Use your own agent and model account. Tokens require an instructor or editor account without administrator privileges.",
-                "Docker runtime and IntelliJ IDE setup are supported; Remote server (Ansible) export is not."
+                "Use your own agent and model account. Tokens require an instructor or editor account without administrator privileges."
               ]
             }
           ]
