@@ -2,9 +2,9 @@
   "model" : {
     "id" : "artemis-generated-feature-model",
     "name" : "Artemis Generated Feature Model",
-    "version" : "0.1.0+e07203657cdf",
+    "version" : "0.1.0+991ef0a53584",
     "status" : "generated",
-    "sourceCommitSha" : "e07203657cdf62260e93aa8312d0ac67f65c7458"
+    "sourceCommitSha" : "991ef0a53584da6d20d4984434be29d063957188"
   },
   "features" : [
     {
@@ -1021,7 +1021,7 @@
           "TheiaEnabled.java:13",
           "admin-feature-toggle.component.ts:149,199",
           "app.constants.ts:103",
-          "application.yml:144",
+          "application.yml:148",
           "src/main/webapp/i18n/en/featureToggles.json"
         ]
       },
