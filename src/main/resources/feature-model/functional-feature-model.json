@@ -2,9 +2,9 @@
   "model" : {
     "id" : "artemis-generated-feature-model",
     "name" : "Artemis Generated Feature Model",
-    "version" : "0.1.0+991ef0a53584",
+    "version" : "0.1.0+bf5d612f867b",
     "status" : "generated",
-    "sourceCommitSha" : "991ef0a53584da6d20d4984434be29d063957188"
+    "sourceCommitSha" : "bf5d612f867bffcd990477f910b40ce18d84c358"
   },
   "features" : [
     {
@@ -851,7 +851,7 @@
         "serverConditionClass" : "DeimosEnabled",
         "evidence" : [
           "ArtemisConfigHelper.java:125,316",
-          "Constants.java:517,731",
+          "Constants.java:517,741",
           "DeimosEnabled.java:13",
           "admin-feature-toggle.component.ts:133,183",
           "app.constants.ts:73",
@@ -1017,7 +1017,7 @@
         "serverConditionClass" : "TheiaEnabled",
         "evidence" : [
           "ArtemisConfigHelper.java:275,367",
-          "Constants.java:464,721",
+          "Constants.java:464,731",
           "TheiaEnabled.java:13",
           "admin-feature-toggle.component.ts:149,199",
           "app.constants.ts:103",
